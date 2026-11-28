@@ -19,10 +19,41 @@ public enum ExportGeometry {
         }
     }
 
+    /// Optional user fine-tuning of the automatic crop on the result screen.
+    /// - `zoom`: > 1 zooms in (larger head, less margin), < 1 zooms out (more margin).
+    /// - `offsetX`: positive shifts the subject right (crop window shifts left), as a fraction of crop width.
+    /// - `offsetY`: positive shifts the subject down (crop window shifts up), as a fraction of crop height.
+    public struct CropAdjustment: Equatable, Sendable {
+        public var zoom: Double
+        public var offsetX: Double
+        public var offsetY: Double
+
+        public static let identity = CropAdjustment()
+
+        public init(zoom: Double = 1.0, offsetX: Double = 0.0, offsetY: Double = 0.0) {
+            self.zoom = zoom
+            self.offsetX = offsetX
+            self.offsetY = offsetY
+        }
+
+        public var isIdentity: Bool {
+            abs(zoom - 1.0) < 0.001 && abs(offsetX) < 0.001 && abs(offsetY) < 0.001
+        }
+
+        public var clamped: CropAdjustment {
+            CropAdjustment(
+                zoom: min(1.25, max(0.80, zoom)),
+                offsetX: min(0.25, max(-0.25, offsetX)),
+                offsetY: min(0.25, max(-0.25, offsetY)))
+        }
+    }
+
     public static func cropRect(
-        imageWidth: Int, imageHeight: Int, spec: PhotoSpec, metrics: FaceMetrics
+        imageWidth: Int, imageHeight: Int, spec: PhotoSpec, metrics: FaceMetrics,
+        adjustment: CropAdjustment = .identity
     ) -> PixelRect {
         let srcW = Double(imageWidth), srcH = Double(imageHeight)
+        let adj = adjustment.clamped
 
         // Bias the head toward the SMALLER end of the allowed range so the photo keeps
         // comfortable whitespace on all sides (top/bottom/left/right) while staying in spec.
@@ -34,7 +65,7 @@ public enum ExportGeometry {
         let eyeFromTopFrac = 1.0 - targetEyeFromBottomFrac
 
         let headPx = max(1.0, (metrics.chinY - metrics.crownY) * srcH)
-        var cropH = headPx / targetHeadFrac
+        var cropH = (headPx / targetHeadFrac) / adj.zoom
         var cropW = cropH * spec.aspectRatio
 
         // Don't request a crop larger than the source; scale both down preserving aspect.
@@ -44,8 +75,8 @@ public enum ExportGeometry {
         let eyeYpx = metrics.eyeLineY * srcH
         let centerXpx = metrics.faceCenterX * srcW
 
-        var left = centerXpx - cropW / 2
-        var top = eyeYpx - eyeFromTopFrac * cropH
+        var left = centerXpx - cropW / 2 - adj.offsetX * cropW
+        var top = eyeYpx - eyeFromTopFrac * cropH - adj.offsetY * cropH
 
         // Keep the crop inside the image.
         left = min(max(0, left), srcW - cropW)
@@ -60,19 +91,21 @@ public enum ExportGeometry {
     /// being replaced). This is what lets a photo have real top/bottom/side whitespace even
     /// from a tightly-cropped source. Same head/eye/centre math as `cropRect`, no clamping.
     public static func idealCropRect(
-        imageWidth: Int, imageHeight: Int, spec: PhotoSpec, metrics: FaceMetrics
+        imageWidth: Int, imageHeight: Int, spec: PhotoSpec, metrics: FaceMetrics,
+        adjustment: CropAdjustment = .identity
     ) -> PixelRect {
         let srcW = Double(imageWidth), srcH = Double(imageHeight)
+        let adj = adjustment.clamped
         let headBias = 0.15
         let targetHeadMM = spec.headHeight.min + headBias * (spec.headHeight.max - spec.headHeight.min)
         let targetHeadFrac = targetHeadMM / spec.outputSize.heightMM
         let eyeFromTopFrac = 1.0 - spec.eyeLineFromBottom.mid / spec.outputSize.heightMM
 
         let headPx = max(1.0, (metrics.chinY - metrics.crownY) * srcH)
-        let cropH = headPx / targetHeadFrac
+        let cropH = (headPx / targetHeadFrac) / adj.zoom
         let cropW = cropH * spec.aspectRatio
-        let left = metrics.faceCenterX * srcW - cropW / 2
-        let top = metrics.eyeLineY * srcH - eyeFromTopFrac * cropH
+        let left = metrics.faceCenterX * srcW - cropW / 2 - adj.offsetX * cropW
+        let top = metrics.eyeLineY * srcH - eyeFromTopFrac * cropH - adj.offsetY * cropH
         return PixelRect(x: left, y: top, width: cropW, height: cropH)
     }
 
@@ -92,10 +125,14 @@ public enum ExportGeometry {
     /// centre land on their target values (a pass). When the face is jammed against an edge or
     /// too small/large to crop cleanly, the crop clamps and the reprojected values fall out of
     /// range — surfacing the genuine "move back / centre yourself" guidance the user needs.
-    public static func reprojected(_ m: FaceMetrics, spec: PhotoSpec) -> FaceMetrics {
+    public static func reprojected(
+        _ m: FaceMetrics, spec: PhotoSpec, adjustment: CropAdjustment = .identity
+    ) -> FaceMetrics {
         guard m.faceCount >= 1, m.imageWidth > 0, m.imageHeight > 0 else { return m }
         let srcW = Double(m.imageWidth), srcH = Double(m.imageHeight)
-        let crop = cropRect(imageWidth: m.imageWidth, imageHeight: m.imageHeight, spec: spec, metrics: m)
+        let crop = cropRect(
+            imageWidth: m.imageWidth, imageHeight: m.imageHeight,
+            spec: spec, metrics: m, adjustment: adjustment)
         guard crop.width > 0, crop.height > 0 else { return m }
 
         // Top-left, y-down throughout (FaceMetrics' convention), so the map is a plain

@@ -5,8 +5,8 @@ final class SpecLibraryTests: XCTestCase {
 
     func testLibraryLoadsBundledSpecs() throws {
         let lib = try SpecLibrary.bundled()
-        XCTAssertGreaterThanOrEqual(lib.specs.count, 24, "expected the expanded 24-spec set")
-        XCTAssertGreaterThanOrEqual(lib.countries.count, 12, "expected 12 countries/regions")
+        XCTAssertGreaterThanOrEqual(lib.specs.count, 30, "expected the expanded 30-spec set")
+        XCTAssertGreaterThanOrEqual(lib.countries.count, 17, "expected 17 countries/regions")
         XCTAssertNotNil(lib.spec(id: "us-passport"))
         XCTAssertNotNil(lib.spec(id: "cn-1inch"))
         XCTAssertNotNil(lib.spec(id: "ca-passport"))
@@ -18,6 +18,12 @@ final class SpecLibraryTests: XCTestCase {
         XCTAssertNotNil(lib.spec(id: "hk-passport"))
         XCTAssertNotNil(lib.spec(id: "tw-passport"))
         XCTAssertNotNil(lib.spec(id: "jp-resume"))
+        XCTAssertNotNil(lib.spec(id: "jp-passport"))
+        XCTAssertNotNil(lib.spec(id: "de-passport"))
+        XCTAssertNotNil(lib.spec(id: "fr-passport"))
+        XCTAssertNotNil(lib.spec(id: "it-passport"))
+        XCTAssertNotNil(lib.spec(id: "nz-passport"))
+        XCTAssertNotNil(lib.spec(id: "my-passport"))
         let grad = try XCTUnwrap(lib.spec(id: "cn-grad"))
         XCTAssertEqual(grad.pixelWidth, 480)
         XCTAssertEqual(grad.pixelHeight, 640)
@@ -64,6 +70,17 @@ final class SpecLibraryTests: XCTestCase {
         XCTAssertLessThan(custom.eyeLineFromBottom.min, custom.eyeLineFromBottom.max)
         XCTAssertEqual(custom.fileSpec?.minKB, 20)
         XCTAssertEqual(custom.fileSpec?.maxKB, 100)
+    }
+
+    func testCustomPixelsSpecPreservesExactPixelDimensions() {
+        let custom = PhotoSpec.customPixels(widthPX: 295, heightPX: 413, dpi: 300, maxKB: 100)
+        XCTAssertEqual(custom.id, "custom-295x413px")
+        XCTAssertEqual(custom.pixelWidth, 295)
+        XCTAssertEqual(custom.pixelHeight, 413)
+        XCTAssertEqual(custom.fileSpec?.pixelWidth, 295)
+        XCTAssertEqual(custom.fileSpec?.pixelHeight, 413)
+        XCTAssertEqual(custom.fileSpec?.maxKB, 100)
+        XCTAssertLessThan(custom.headHeight.min, custom.headHeight.max)
     }
 }
 

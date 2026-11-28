@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import FreeIDCore
 #if canImport(UIKit)
 import UIKit
@@ -30,9 +31,11 @@ enum PhotoLibrarySaver {
 struct PrintSheetView: View {
     @Bindable var model: CaptureViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
 
     @State private var paper: ExportPipeline.PrintPaper = .fourBySix
     @State private var sheetData: Data?
+    @State private var pdfData: Data?
     @State private var isRendering = false
     @State private var saveState: ResultScreen.SaveState = .idle
     @State private var failed = false
@@ -82,14 +85,34 @@ struct PrintSheetView: View {
                         .disabled(sheetData == nil || saveState == .saving || saveState == .saved)
                         .padding(.horizontal)
 
-                        if let data = sheetData {
-                            ShareLink(item: shareURL(data)) {
-                                Label(S.share.t, systemImage: "square.and.arrow.up")
+                        #if canImport(UIKit)
+                        if pdfData != nil {
+                            Button { printWithAirPrint() } label: {
+                                Label(S.printAirPrint.t, systemImage: "printer.fill")
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.bordered)
                             .padding(.horizontal)
                         }
+                        #endif
+
+                        HStack(spacing: 12) {
+                            if let data = sheetData {
+                                ShareLink(item: shareURL(data)) {
+                                    Label(S.share.t, systemImage: "square.and.arrow.up")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                            if let pdf = pdfData {
+                                ShareLink(item: sharePDFURL(pdf)) {
+                                    Label(S.exportPDF.t, systemImage: "doc.richtext")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                        .padding(.horizontal)
                     }
                     .padding(.vertical)
                     .frame(minHeight: geo.size.height)
@@ -110,6 +133,7 @@ struct PrintSheetView: View {
         let name: String
         switch p {
         case .fourBySix:   name = "4×6″"
+        case .lSize:       name = S.paperLSize.t
         case .fiveBySeven: name = "5×7″"
         case .a4:          name = "A4"
         }
@@ -121,11 +145,20 @@ struct PrintSheetView: View {
         failed = false
         saveState = .idle
         sheetData = nil
-        model.makePrintSheet(paper: paper) { data in
+        pdfData = nil
+        let targetPaper = paper
+        model.makePrintSheet(paper: targetPaper) { data in
             Task { @MainActor in
+                guard paper == targetPaper else { return }
                 isRendering = false
                 sheetData = data
                 failed = (data == nil)
+            }
+        }
+        model.makePrintSheetPDF(paper: targetPaper) { data in
+            Task { @MainActor in
+                guard paper == targetPaper else { return }
+                pdfData = data
             }
         }
     }
@@ -143,13 +176,38 @@ struct PrintSheetView: View {
         guard let data = sheetData else { return }
         saveState = .saving
         PhotoLibrarySaver.save(data) { ok in
-            Task { @MainActor in saveState = ok ? .saved : .failed }
+            Task { @MainActor in
+                saveState = ok ? .saved : .failed
+                if ok && model.recordSuccessfulSave() {
+                    requestReview()
+                }
+            }
         }
     }
+
+    #if canImport(UIKit)
+    private func printWithAirPrint() {
+        guard let pdfData, UIPrintInteractionController.canPrint(pdfData) else { return }
+        let controller = UIPrintInteractionController.shared
+        let info = UIPrintInfo(dictionary: nil)
+        info.outputType = .photo
+        info.jobName = "FreeID-\(model.selectedSpec.id)-\(paper.rawValue)"
+        controller.printInfo = info
+        controller.printingItem = pdfData
+        controller.present(animated: true)
+    }
+    #endif
 
     private func shareURL(_ data: Data) -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("FreeID-\(model.selectedSpec.id)-sheet.jpg")
+        try? data.write(to: url)
+        return url
+    }
+
+    private func sharePDFURL(_ data: Data) -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FreeID-\(model.selectedSpec.id)-sheet.pdf")
         try? data.write(to: url)
         return url
     }

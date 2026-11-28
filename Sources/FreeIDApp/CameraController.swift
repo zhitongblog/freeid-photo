@@ -25,6 +25,7 @@ final class CameraController: NSObject, @unchecked Sendable {
         let exportedData: Data
         let sourceJPEG: Data
         let metrics: FaceMetrics
+        let report: ComplianceReport
     }
 
     var spec: PhotoSpec?
@@ -92,32 +93,38 @@ final class CameraController: NSObject, @unchecked Sendable {
     }
 
     /// Re-run the export on the LAST captured frame for `targetSpec` with updated background
-    /// color or brightness/skin adjustments.
+    /// color, brightness/skin adjustments, or crop fine-tuning.
     func reexport(
         spec targetSpec: PhotoSpec,
         backgroundHex: String?,
         brightnessBoost: Double = 0,
         skinSmoothing: Double = 0,
-        completion: @escaping @Sendable (Data?) -> Void
+        cropAdjustment: ExportGeometry.CropAdjustment = .identity,
+        completion: @escaping @Sendable ((data: Data, report: ComplianceReport)?) -> Void
     ) {
         queue.async {
-            guard let cg = self.lastSource, let metrics = self.lastMetrics else {
+            guard let cg = self.lastSource, let metrics = self.lastMetrics,
+                  let data = self.exportData(
+                    from: cg, metrics: metrics, spec: targetSpec,
+                    backgroundHex: backgroundHex,
+                    brightnessBoost: brightnessBoost, skinSmoothing: skinSmoothing,
+                    cropAdjustment: cropAdjustment) else {
                 completion(nil); return
             }
-            completion(self.exportData(
-                from: cg, metrics: metrics, spec: targetSpec,
-                backgroundHex: backgroundHex,
-                brightnessBoost: brightnessBoost, skinSmoothing: skinSmoothing))
+            let framed = ExportGeometry.reprojected(metrics, spec: targetSpec, adjustment: cropAdjustment)
+            let report = SpecValidator.validate(framed, against: targetSpec)
+            completion((data, report))
         }
     }
 
-    /// Render a print sheet from the LAST captured frame.
+    /// Render a print sheet (JPEG) from the LAST captured frame.
     func printSheet(
         spec targetSpec: PhotoSpec,
         paper: ExportPipeline.PrintPaper,
         backgroundHex: String?,
         brightnessBoost: Double = 0,
         skinSmoothing: Double = 0,
+        cropAdjustment: ExportGeometry.CropAdjustment = .identity,
         completion: @escaping @Sendable (Data?) -> Void
     ) {
         queue.async {
@@ -128,12 +135,40 @@ final class CameraController: NSObject, @unchecked Sendable {
                 replaceBackground: targetSpec.digitalEditPolicy == .allowed,
                 backgroundHex: backgroundHex,
                 brightnessBoost: brightnessBoost,
-                skinSmoothing: skinSmoothing)
+                skinSmoothing: skinSmoothing,
+                cropAdjustment: cropAdjustment)
             guard let photo = try? self.pipeline.export(image: cg, spec: targetSpec, metrics: metrics, options: opts),
                   let sheet = self.pipeline.printSheet(photo: photo, spec: targetSpec, paper: paper) else {
                 completion(nil); return
             }
             completion(try? self.pipeline.jpegData(sheet.image, dpi: targetSpec.dpi))
+        }
+    }
+
+    /// Render a true-size PDF print sheet from the LAST captured frame.
+    func printSheetPDF(
+        spec targetSpec: PhotoSpec,
+        paper: ExportPipeline.PrintPaper,
+        backgroundHex: String?,
+        brightnessBoost: Double = 0,
+        skinSmoothing: Double = 0,
+        cropAdjustment: ExportGeometry.CropAdjustment = .identity,
+        completion: @escaping @Sendable (Data?) -> Void
+    ) {
+        queue.async {
+            guard let cg = self.lastSource, let metrics = self.lastMetrics else {
+                completion(nil); return
+            }
+            let opts = ExportPipeline.Options(
+                replaceBackground: targetSpec.digitalEditPolicy == .allowed,
+                backgroundHex: backgroundHex,
+                brightnessBoost: brightnessBoost,
+                skinSmoothing: skinSmoothing,
+                cropAdjustment: cropAdjustment)
+            guard let photo = try? self.pipeline.export(image: cg, spec: targetSpec, metrics: metrics, options: opts) else {
+                completion(nil); return
+            }
+            completion(self.pipeline.printSheetPDF(photo: photo, spec: targetSpec, paper: paper))
         }
     }
 
@@ -193,13 +228,15 @@ final class CameraController: NSObject, @unchecked Sendable {
 
     private func exportData(
         from cg: CGImage, metrics: FaceMetrics, spec: PhotoSpec,
-        backgroundHex: String?, brightnessBoost: Double = 0, skinSmoothing: Double = 0
+        backgroundHex: String?, brightnessBoost: Double = 0, skinSmoothing: Double = 0,
+        cropAdjustment: ExportGeometry.CropAdjustment = .identity
     ) -> Data? {
         let opts = ExportPipeline.Options(
             replaceBackground: spec.digitalEditPolicy == .allowed,
             backgroundHex: backgroundHex,
             brightnessBoost: brightnessBoost,
-            skinSmoothing: skinSmoothing)
+            skinSmoothing: skinSmoothing,
+            cropAdjustment: cropAdjustment)
         guard let out = try? pipeline.export(image: cg, spec: spec, metrics: metrics, options: opts) else {
             return nil
         }
@@ -247,10 +284,16 @@ final class CameraController: NSObject, @unchecked Sendable {
     func switchCamera() {}
     func captureAndExport(backgroundHex: String?, completion: @escaping @Sendable (CaptureOutcome?) -> Void) { completion(nil) }
     func reexport(spec targetSpec: PhotoSpec, backgroundHex: String?, brightnessBoost: Double = 0,
-                  skinSmoothing: Double = 0, completion: @escaping @Sendable (Data?) -> Void) { completion(nil) }
+                  skinSmoothing: Double = 0, cropAdjustment: ExportGeometry.CropAdjustment = .identity,
+                  completion: @escaping @Sendable ((data: Data, report: ComplianceReport)?) -> Void) { completion(nil) }
     func printSheet(spec targetSpec: PhotoSpec, paper: ExportPipeline.PrintPaper, backgroundHex: String?,
                     brightnessBoost: Double = 0, skinSmoothing: Double = 0,
+                    cropAdjustment: ExportGeometry.CropAdjustment = .identity,
                     completion: @escaping @Sendable (Data?) -> Void) { completion(nil) }
+    func printSheetPDF(spec targetSpec: PhotoSpec, paper: ExportPipeline.PrintPaper, backgroundHex: String?,
+                       brightnessBoost: Double = 0, skinSmoothing: Double = 0,
+                       cropAdjustment: ExportGeometry.CropAdjustment = .identity,
+                       completion: @escaping @Sendable (Data?) -> Void) { completion(nil) }
     #endif
 }
 
@@ -289,7 +332,9 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             finish(nil); return
         }
         let srcJPEG = historyJPEG(from: cg) ?? exported
-        finish(CaptureOutcome(exportedData: exported, sourceJPEG: srcJPEG, metrics: metrics))
+        let framed = ExportGeometry.reprojected(metrics, spec: spec)
+        let report = SpecValidator.validate(framed, against: spec)
+        finish(CaptureOutcome(exportedData: exported, sourceJPEG: srcJPEG, metrics: metrics, report: report))
     }
 }
 #endif

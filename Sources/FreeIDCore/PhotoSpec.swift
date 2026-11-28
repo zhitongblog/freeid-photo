@@ -93,6 +93,40 @@ public struct PhotoSpec: Codable, Sendable, Identifiable, Equatable {
             lastVerified: ""
         )
     }
+
+    /// Build a custom-sized ID-photo spec from exact pixel dimensions (for online application
+    /// forms that specify e.g. 295×413px or 600×600px) with standard ICAO head/eye proportions.
+    public static func customPixels(
+        widthPX: Int, heightPX: Int, dpi: Int = 300,
+        backgroundHex: String = "#FFFFFF",
+        minKB: Int? = nil, maxKB: Int? = nil
+    ) -> PhotoSpec {
+        let wPx = max(100, min(4000, widthPX))
+        let hPx = max(100, min(4000, heightPX))
+        let safeDPI = max(72, dpi)
+        let wMM = Double(wPx) / Double(safeDPI) * 25.4
+        let hMM = Double(hPx) / Double(safeDPI) * 25.4
+        let fileSpec = FileSpec(pixelWidth: wPx, pixelHeight: hPx, minKB: minKB, maxKB: maxKB, format: "JPEG")
+        return PhotoSpec(
+            id: "custom-\(wPx)x\(hPx)px",
+            country: "CUSTOM",
+            docType: .general,
+            displayName: LocalizedText(en: "Custom \(wPx)×\(hPx)px", zh: "自定义 \(wPx)×\(hPx)px"),
+            outputSize: PhysicalSize(widthMM: wMM, heightMM: hMM),
+            dpi: safeDPI,
+            headHeight: RangeMM(min: (hMM * 0.58 * 10).rounded() / 10, max: (hMM * 0.69 * 10).rounded() / 10),
+            eyeLineFromBottom: RangeMM(min: (hMM * 0.55 * 10).rounded() / 10, max: (hMM * 0.62 * 10).rounded() / 10),
+            background: BackgroundRule(
+                name: LocalizedText(en: "White", zh: "白色"),
+                hex: backgroundHex, toleranceDeltaE: 12, minUniformity: 0.85),
+            digitalEditPolicy: .allowed,
+            expression: ExpressionRule(neutral: true, mouthClosed: true, eyesOpen: true),
+            glasses: .allowedNoGlare,
+            fileSpec: fileSpec,
+            officialSourceURL: "",
+            lastVerified: ""
+        )
+    }
 }
 
 public enum DocType: String, Codable, Sendable, CaseIterable {

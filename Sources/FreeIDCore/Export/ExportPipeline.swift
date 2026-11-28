@@ -38,17 +38,25 @@ public struct ExportPipeline: Sendable {
         /// Natural skin-texture smoothing (0.0 ... 1.0) that preserves eye/brow/hair detail.
         /// Applied only on `.allowed` specs.
         public var skinSmoothing: Double
+        /// Automatically level minor head/camera roll (0.8°...12°) around the eye center.
+        public var autoLevel: Bool
+        /// Optional user fine-tuning of crop zoom & offset from the result screen.
+        public var cropAdjustment: ExportGeometry.CropAdjustment
 
         public init(
             replaceBackground: Bool = false,
             backgroundHex: String? = nil,
             brightnessBoost: Double = 0.0,
-            skinSmoothing: Double = 0.0
+            skinSmoothing: Double = 0.0,
+            autoLevel: Bool = true,
+            cropAdjustment: ExportGeometry.CropAdjustment = .identity
         ) {
             self.replaceBackground = replaceBackground
             self.backgroundHex = backgroundHex
             self.brightnessBoost = brightnessBoost
             self.skinSmoothing = skinSmoothing
+            self.autoLevel = autoLevel
+            self.cropAdjustment = cropAdjustment
         }
     }
 
@@ -63,6 +71,17 @@ public struct ExportPipeline: Sendable {
         }
         let targetW = spec.pixelWidth, targetH = spec.pixelHeight
 
+        // Optional auto-leveling for subtle head/camera tilt (0.8°...12°). Pure geometric
+        // rotation around the eye midpoint — safe for both strict and allowed specs.
+        let leveledCG: CGImage
+        if options.autoLevel, abs(metrics.rollDegrees) >= 0.8, abs(metrics.rollDegrees) <= 12.0,
+           let rotated = straighten(cg, rollDegrees: metrics.rollDegrees,
+                                    pivotX: metrics.faceCenterX, pivotY: metrics.eyeLineY) {
+            leveledCG = rotated
+        } else {
+            leveledCG = cg
+        }
+
         // Optional subject retouching (brightness + subtle skin smoothing) — ONLY when the
         // destination country allows digital editing, and applied to the foreground BEFORE
         // compositing onto the solid background so a pure #FFFFFF backdrop never shifts grey
@@ -71,7 +90,7 @@ public struct ExportPipeline: Sendable {
         if spec.digitalEditPolicy == .allowed,
            (abs(options.brightnessBoost) > 0.001 || options.skinSmoothing > 0.001) {
             let retouched = applyPortraitRetouch(
-                CIImage(cgImage: cg),
+                CIImage(cgImage: leveledCG),
                 brightnessBoost: options.brightnessBoost,
                 skinSmoothing: options.skinSmoothing)
             guard let rendered = context.createCGImage(retouched, from: retouched.extent) else {
@@ -79,7 +98,7 @@ public struct ExportPipeline: Sendable {
             }
             sourceCG = rendered
         } else {
-            sourceCG = cg
+            sourceCG = leveledCG
         }
 
         // Background-replaced path: replace the background on the WHOLE source, then place it on
@@ -88,12 +107,13 @@ public struct ExportPipeline: Sendable {
         // whitespace even when the source is a tight headshot.
         if options.replaceBackground {
             let hex = options.backgroundHex ?? spec.background.hex
-            let replaced = try replaceBackground(of: sourceCG, originalForMask: cg, with: hex)
+            let replaced = try replaceBackground(of: sourceCG, originalForMask: leveledCG, with: hex)
             guard let baseCG = context.createCGImage(replaced, from: replaced.extent) else {
                 throw ExportError.renderFailed
             }
             let rect = ExportGeometry.idealCropRect(
-                imageWidth: sourceCG.width, imageHeight: sourceCG.height, spec: spec, metrics: metrics)
+                imageWidth: sourceCG.width, imageHeight: sourceCG.height,
+                spec: spec, metrics: metrics, adjustment: options.cropAdjustment)
             guard let out = compose(baseCG, crop: rect, targetW: targetW, targetH: targetH, hex: hex) else {
                 throw ExportError.renderFailed
             }
@@ -102,7 +122,8 @@ public struct ExportPipeline: Sendable {
 
         // Strict path (no editing) or unreplaced allowed path: crop clamped to the source, resize only.
         let rect = ExportGeometry.cropRect(
-            imageWidth: sourceCG.width, imageHeight: sourceCG.height, spec: spec, metrics: metrics)
+            imageWidth: sourceCG.width, imageHeight: sourceCG.height,
+            spec: spec, metrics: metrics, adjustment: options.cropAdjustment)
         let ci = CIImage(cgImage: sourceCG)
         let ciCrop = CGRect(
             x: rect.x, y: Double(sourceCG.height) - rect.y - rect.height,
@@ -117,6 +138,26 @@ public struct ExportPipeline: Sendable {
             throw ExportError.renderFailed
         }
         return out
+    }
+
+    /// Rotate the image by `-rollDegrees` around the normalized (top-left origin) eye pivot
+    /// while preserving original canvas dimensions via edge clamping so crop math stays intact.
+    public func straighten(
+        _ cg: CGImage, rollDegrees: Double, pivotX: Double = 0.5, pivotY: Double = 0.5
+    ) -> CGImage? {
+        let w = Double(cg.width), h = Double(cg.height)
+        let extent = CGRect(x: 0, y: 0, width: w, height: h)
+        let px = pivotX * w
+        let py = (1.0 - pivotY) * h // Core Image origin is bottom-left
+        let radians = -rollDegrees * .pi / 180.0
+        let transform = CGAffineTransform(translationX: px, y: py)
+            .rotated(by: radians)
+            .translatedBy(x: -px, y: -py)
+        let rotated = CIImage(cgImage: cg)
+            .clampedToExtent()
+            .transformed(by: transform)
+            .cropped(to: extent)
+        return context.createCGImage(rotated, from: extent)
     }
 
     /// Subtle, studio-natural brightness and skin-texture refinement. Never plastic: mixes a
@@ -222,9 +263,21 @@ public struct ExportPipeline: Sendable {
             y: ci.extent.height / maskCI.extent.height)
         maskCI = maskCI.transformed(by: s)
 
-        // Subtle edge feathering (~0.15% of image width, clamped to 0.8..2.2 px) so hair and
-        // shoulder contours blend smoothly without harsh 1-pixel stair-stepping or white halos.
-        let radius = min(2.2, max(0.8, ci.extent.width * 0.0015))
+        // Edge-halo / color-spill reduction:
+        // 1) Slightly erode the outer 0.6..1.3 px of the segmentation mask so mixed background
+        //    fringe pixels are pushed out before feathering.
+        let erodeRadius = min(1.3, max(0.6, ci.extent.width * 0.0008))
+        if let erode = CIFilter(name: "CIMorphologyMinimum") {
+            erode.setValue(maskCI.clampedToExtent(), forKey: kCIInputImageKey)
+            erode.setValue(erodeRadius, forKey: kCIInputRadiusKey)
+            if let eroded = erode.outputImage?.cropped(to: ci.extent) {
+                maskCI = eroded
+            }
+        }
+
+        // 2) Subtle edge feathering (~0.12% of image width, clamped to 0.7..1.8 px) so hair and
+        //    shoulder contours blend smoothly without harsh stair-stepping or halos.
+        let radius = min(1.8, max(0.7, ci.extent.width * 0.0012))
         if let blur = CIFilter(name: "CIGaussianBlur") {
             blur.setValue(maskCI.clampedToExtent(), forKey: kCIInputImageKey)
             blur.setValue(radius, forKey: kCIInputRadiusKey)
@@ -233,31 +286,104 @@ public struct ExportPipeline: Sendable {
             }
         }
 
+        // 3) Slightly pull the outer transition fringe toward neutral luminance so colored-wall
+        //    reflections don't leave a cyan/yellow halo against a crisp white/blue backdrop.
+        var fg = ci
+        if let desat = CIFilter(name: "CIColorControls") {
+            desat.setValue(ci, forKey: kCIInputImageKey)
+            desat.setValue(0.65, forKey: kCIInputSaturationKey)
+            if let muted = desat.outputImage?.cropped(to: ci.extent),
+               let coreMaskFilter = CIFilter(name: "CIMorphologyMinimum") {
+                coreMaskFilter.setValue(maskCI.clampedToExtent(), forKey: kCIInputImageKey)
+                coreMaskFilter.setValue(max(1.5, radius * 1.4), forKey: kCIInputRadiusKey)
+                if let coreMask = coreMaskFilter.outputImage?.cropped(to: ci.extent),
+                   let fringeBlend = CIFilter(name: "CIBlendWithMask") {
+                    fringeBlend.setValue(ci, forKey: kCIInputImageKey)
+                    fringeBlend.setValue(muted, forKey: kCIInputBackgroundImageKey)
+                    fringeBlend.setValue(coreMask, forKey: kCIInputMaskImageKey)
+                    if let dehalo = fringeBlend.outputImage?.cropped(to: ci.extent) {
+                        fg = dehalo
+                    }
+                }
+            }
+        }
+
         let rgb = ColorMath.rgb(fromHex: hex) ?? .init(r: 1, g: 1, b: 1)
         let bg = CIImage(color: CIColor(red: rgb.r, green: rgb.g, blue: rgb.b))
             .cropped(to: ci.extent)
 
         let blend = CIFilter(name: "CIBlendWithMask")!
-        blend.setValue(ci, forKey: kCIInputImageKey)
+        blend.setValue(fg, forKey: kCIInputImageKey)
         blend.setValue(bg, forKey: kCIInputBackgroundImageKey)
         blend.setValue(maskCI, forKey: kCIInputMaskImageKey)
         return blend.outputImage ?? ci
     }
 
-    /// Papers a photo sheet can be laid out on. The two imperial sizes are what every
-    /// drugstore/photo-lab print counter accepts (Walgreens, CVS, 沖印店); A4 is for
-    /// printing at home or at an office printer.
+    /// Papers a photo sheet can be laid out on. The imperial sizes and L-size (89×127mm)
+    /// are what drugstore/convenience-store print counters accept (Walgreens, CVS, 7-Eleven,
+    /// 沖印店); A4 is for printing at home or at an office printer.
     public enum PrintPaper: String, CaseIterable, Sendable {
-        case fourBySix, fiveBySeven, a4
+        case fourBySix, lSize, fiveBySeven, a4
 
         /// Millimetres, in the orientation the sheet is laid out in.
         public var sizeMM: (width: Double, height: Double) {
             switch self {
             case .fourBySix:   return (152.4, 101.6)   // 6×4 in, landscape
+            case .lSize:       return (127.0, 89.0)    // Japan / East Asia L-size (89×127mm), landscape
             case .fiveBySeven: return (177.8, 127.0)   // 7×5 in, landscape
             case .a4:          return (210.0, 297.0)   // A4, portrait
             }
         }
+    }
+
+    /// Generate a print-ready single-page PDF sized in exact physical points (72 pt/in) so
+    /// home printers, AirPrint, and convenience-store kiosks print at true 1:1 dimensions.
+    public func printSheetPDF(
+        photo: CGImage, spec: PhotoSpec, paper: PrintPaper, marginMM: Double = 3
+    ) -> Data? {
+        let size = paper.sizeMM
+        let ptPerMM = 72.0 / 25.4
+        let pageW = size.width * ptPerMM
+        let pageH = size.height * ptPerMM
+        var mediaBox = CGRect(x: 0, y: 0, width: pageW, height: pageH)
+
+        let data = NSMutableData()
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let ctx = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else {
+            return nil
+        }
+
+        let cellW = spec.outputSize.widthMM * ptPerMM
+        let cellH = spec.outputSize.heightMM * ptPerMM
+        let gap = marginMM * ptPerMM
+        let cols = max(1, Int(((pageW + gap) / (cellW + gap)).rounded(.down)))
+        let rows = max(1, Int(((pageH + gap) / (cellH + gap)).rounded(.down)))
+
+        let usedW = Double(cols) * cellW + Double(cols - 1) * gap
+        let usedH = Double(rows) * cellH + Double(rows - 1) * gap
+        let originX = max(0, (pageW - usedW) / 2)
+        let originY = max(0, (pageH - usedH) / 2)
+
+        ctx.beginPDFPage(nil)
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(mediaBox)
+        ctx.setStrokeColor(CGColor(red: 0.72, green: 0.72, blue: 0.72, alpha: 1))
+        ctx.setLineWidth(0.5)
+        ctx.interpolationQuality = .high
+
+        for r in 0..<rows {
+            for c in 0..<cols {
+                let cell = CGRect(
+                    x: originX + Double(c) * (cellW + gap),
+                    y: originY + Double(r) * (cellH + gap),
+                    width: cellW, height: cellH)
+                ctx.draw(photo, in: cell)
+                ctx.stroke(cell.insetBy(dx: -0.25, dy: -0.25))
+            }
+        }
+        ctx.endPDFPage()
+        ctx.closePDF()
+        return data as Data
     }
 
     /// Lay copies of `photo` onto `paper` at the spec's DPI, and report how many fit.

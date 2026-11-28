@@ -21,15 +21,41 @@ struct CameraScreen: View {
             HeadGuide(spec: model.selectedSpec, ready: model.isLiveCompliant && model.hasFace)
                 .ignoresSafeArea()
 
-            // Reminder to step back and include shoulders — ID photos are head-and-shoulders,
-            // and a too-close selfie crops them out before the export can keep them.
+            // Top bar: shoulder reminder + compact shutter mode toggle (manual / 3s / 5s / auto).
             VStack {
-                Text(S.includeShoulders.t)
-                    .font(.subheadline.weight(.medium)).foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(.black.opacity(0.45), in: Capsule())
-                    .padding(.top, 8)
+                HStack(spacing: 8) {
+                    Text(S.includeShoulders.t)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(.black.opacity(0.45), in: Capsule())
+
+                    Button {
+                        model.shutterMode = model.shutterMode.next
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: shutterModeIcon)
+                            Text(shutterModeLabel)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(model.shutterMode == .manual ? .white : .yellow)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(.black.opacity(0.55), in: Capsule())
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
                 Spacer()
+            }
+
+            if let remaining = model.countdownRemaining {
+                Text("\(remaining)")
+                    .font(.system(size: 112, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 12)
+                    .transition(.scale.combined(with: .opacity))
+                    .id(remaining)
             }
 
             VStack(spacing: 0) {
@@ -43,10 +69,19 @@ struct CameraScreen: View {
                         .padding(.horizontal, 12).padding(.vertical, 5)
                         .background(.black.opacity(0.4), in: Capsule())
                         .padding(.bottom, 8)
+                } else if model.shutterMode == .auto {
+                    Text(S.autoCaptureHint.t)
+                        .font(.caption).foregroundStyle(.yellow)
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .background(.black.opacity(0.45), in: Capsule())
+                        .padding(.bottom, 8)
                 }
                 ZStack {
-                    ShutterButton(enabled: model.hasFace && !model.isCapturing) {
-                        model.capture()
+                    ShutterButton(
+                        enabled: (model.hasFace || model.shutterMode.timerSeconds != nil || model.countdownRemaining != nil) && !model.isCapturing,
+                        isCountingDown: model.countdownRemaining != nil
+                    ) {
+                        model.triggerShutter()
                     }
                     HStack {
                         HStack(spacing: 12) {
@@ -101,7 +136,10 @@ struct CameraScreen: View {
             }
         }
         .onAppear { model.camera.start() }
-        .onDisappear { model.camera.stop() }
+        .onDisappear {
+            model.cancelCountdown()
+            model.camera.stop()
+        }
         .fullScreenCover(isPresented: $model.showResult) {
             ResultScreen(model: model)
         }
@@ -114,6 +152,23 @@ struct CameraScreen: View {
             Button(S.ok.t, role: .cancel) {}
         } message: {
             Text(model.captureError ?? "")
+        }
+    }
+
+    private var shutterModeIcon: String {
+        switch model.shutterMode {
+        case .manual: return "camera"
+        case .timer3, .timer5: return "timer"
+        case .auto: return "sparkles"
+        }
+    }
+
+    private var shutterModeLabel: String {
+        switch model.shutterMode {
+        case .manual: return S.shutterManual.t
+        case .timer3: return S.shutterTimer3.t
+        case .timer5: return S.shutterTimer5.t
+        case .auto:   return S.shutterAuto.t
         }
     }
 }
@@ -308,20 +363,28 @@ private struct FlipCameraButton: View {
 }
 
 /// Classic camera shutter — a big white capture button. Tappable whenever a face is in
-/// frame; capturing is never blocked on a perfect compliance score.
+/// frame (or in self-timer mode); switches to a stop square while counting down.
 private struct ShutterButton: View {
     let enabled: Bool
+    var isCountingDown: Bool = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             ZStack {
                 Circle().stroke(.white.opacity(enabled ? 0.95 : 0.4), lineWidth: 4)
                     .frame(width: 78, height: 78)
-                Circle().fill(enabled ? Color.white : Color.white.opacity(0.4))
-                    .frame(width: 64, height: 64)
+                if isCountingDown {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.red)
+                        .frame(width: 30, height: 30)
+                } else {
+                    Circle().fill(enabled ? Color.white : Color.white.opacity(0.4))
+                        .frame(width: 64, height: 64)
+                }
             }
         }
         .disabled(!enabled)
         .animation(.easeInOut(duration: 0.2), value: enabled)
+        .animation(.easeInOut(duration: 0.15), value: isCountingDown)
     }
 }

@@ -1,0 +1,22 @@
+{
+  "id": "de-passport",
+  "country": "DE",
+  "docType": "passport",
+  "displayName": { "en": "Germany Passport / ID", "zh": "德国护照 / 身份证" },
+  "outputSize": { "widthMM": 35, "heightMM": 45 },
+  "dpi": 300,
+  "headHeight": { "min": 32, "max": 36 },
+  "eyeLineFromBottom": { "min": 27, "max": 33 },
+  "background": {
+    "name": { "en": "Light grey", "zh": "浅灰色" },
+    "hex": "#ECECEC",
+    "toleranceDeltaE": 15,
+    "minUniformity": 0.88
+  },
+  "digitalEditPolicy": "strict",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "allowedNoGlare",
+  "fileSpec": null,
+  "officialSourceURL": "https://www.bmi.bund.de/DE/themen/moderne-verwaltung/ausweise-und-paesse/ausweise-und-paesse-node.html",
+  "lastVerified": "2026-11-28"
+}

@@ -33,7 +33,10 @@ final class PrintSheetTests: XCTestCase {
         let spec = try oneInchSpec()
         let photo = solidPhoto(spec)
         let expected: [ExportPipeline.PrintPaper: (Int, Int)] = [
-            .fourBySix: (1800, 1200), .fiveBySeven: (2100, 1500), .a4: (2480, 3508),
+            .fourBySix: (1800, 1200),
+            .lSize: (1500, 1051),
+            .fiveBySeven: (2100, 1500),
+            .a4: (2480, 3508),
         ]
         for (paper, size) in expected {
             let sheet = try XCTUnwrap(pipeline.printSheet(photo: photo, spec: spec, paper: paper))
@@ -147,6 +150,31 @@ final class PrintSheetTests: XCTestCase {
             image: base, spec: us, metrics: m,
             options: .init(brightnessBoost: 0.20, skinSmoothing: 0.8))
         XCTAssertEqual(meanChannelSum(strictPlain), meanChannelSum(strictWithSliders))
+    }
+
+    func testPrintSheetPDFProducesValidExactSizeDocument() throws {
+        let spec = try oneInchSpec()
+        let photo = solidPhoto(spec)
+        let pdfData = try XCTUnwrap(pipeline.printSheetPDF(photo: photo, spec: spec, paper: .lSize))
+        XCTAssertGreaterThan(pdfData.count, 500)
+        XCTAssertEqual(String(decoding: pdfData.prefix(5), as: UTF8.self), "%PDF-")
+
+        let provider = try XCTUnwrap(CGDataProvider(data: pdfData as CFData))
+        let doc = try XCTUnwrap(CGPDFDocument(provider))
+        XCTAssertEqual(doc.numberOfPages, 1)
+        let page = try XCTUnwrap(doc.page(at: 1))
+        let box = page.getBoxRect(.mediaBox)
+        // L-size 127×89mm in PDF points (72 pt/in)
+        XCTAssertEqual(box.width, 127.0 * 72.0 / 25.4, accuracy: 0.5)
+        XCTAssertEqual(box.height, 89.0 * 72.0 / 25.4, accuracy: 0.5)
+    }
+
+    func testStraightenPreservesDimensions() throws {
+        let spec = try oneInchSpec()
+        let base = solidPhoto(spec)
+        let leveled = try XCTUnwrap(pipeline.straighten(base, rollDegrees: 4.5, pivotX: 0.5, pivotY: 0.4))
+        XCTAssertEqual(leveled.width, base.width)
+        XCTAssertEqual(leveled.height, base.height)
     }
 }
 #endif

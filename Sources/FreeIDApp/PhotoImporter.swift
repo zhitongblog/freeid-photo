@@ -89,52 +89,83 @@ final class PhotoImporter: @unchecked Sendable {
         }
     }
 
-    /// Re-export the imported photo for `targetSpec`, background color, and retouch sliders,
-    /// returning both the new JPEG and the refreshed `ComplianceReport` for `targetSpec`.
+    /// Re-export the imported photo for `targetSpec`, background color, retouch sliders,
+    /// and crop fine-tuning, returning both the new JPEG and the refreshed `ComplianceReport`.
     func reexport(
         spec targetSpec: PhotoSpec,
         backgroundHex: String?,
         brightnessBoost: Double = 0,
         skinSmoothing: Double = 0,
+        cropAdjustment: ExportGeometry.CropAdjustment = .identity,
         completion: @escaping @Sendable ((data: Data, report: ComplianceReport)?) -> Void
     ) {
         queue.async { [self] in
             guard let cg = lastSource, let metrics = lastMetrics,
-                  let data = exportData(cg, metrics, targetSpec, backgroundHex, brightnessBoost, skinSmoothing) else {
+                  let data = exportData(cg, metrics, targetSpec, backgroundHex, brightnessBoost, skinSmoothing, cropAdjustment) else {
                 completion(nil); return
             }
-            let framed = ExportGeometry.reprojected(metrics, spec: targetSpec)
+            let framed = ExportGeometry.reprojected(metrics, spec: targetSpec, adjustment: cropAdjustment)
             let report = SpecValidator.validate(framed, against: targetSpec)
             completion((data, report))
         }
     }
 
-    /// Render the print sheet for the imported photo.
+    /// Render the print sheet (JPEG) for the imported photo.
     func printSheet(
         spec targetSpec: PhotoSpec,
         paper: ExportPipeline.PrintPaper,
         backgroundHex: String?,
         brightnessBoost: Double = 0,
         skinSmoothing: Double = 0,
+        cropAdjustment: ExportGeometry.CropAdjustment = .identity,
         completion: @escaping @Sendable (Data?) -> Void
     ) {
         queue.async { [self] in
             guard let cg = lastSource, let metrics = lastMetrics else {
                 completion(nil); return
             }
-            completion(sheetData(cg, metrics, targetSpec, backgroundHex, brightnessBoost, skinSmoothing, paper))
+            completion(sheetData(cg, metrics, targetSpec, backgroundHex, brightnessBoost, skinSmoothing, cropAdjustment, paper))
+        }
+    }
+
+    /// Render a true-size PDF print sheet for the imported photo.
+    func printSheetPDF(
+        spec targetSpec: PhotoSpec,
+        paper: ExportPipeline.PrintPaper,
+        backgroundHex: String?,
+        brightnessBoost: Double = 0,
+        skinSmoothing: Double = 0,
+        cropAdjustment: ExportGeometry.CropAdjustment = .identity,
+        completion: @escaping @Sendable (Data?) -> Void
+    ) {
+        queue.async { [self] in
+            guard let cg = lastSource, let metrics = lastMetrics else {
+                completion(nil); return
+            }
+            let opts = ExportPipeline.Options(
+                replaceBackground: targetSpec.digitalEditPolicy == .allowed,
+                backgroundHex: backgroundHex,
+                brightnessBoost: brightnessBoost,
+                skinSmoothing: skinSmoothing,
+                cropAdjustment: cropAdjustment)
+            guard let photo = try? pipeline.export(image: cg, spec: targetSpec, metrics: metrics, options: opts) else {
+                completion(nil); return
+            }
+            completion(pipeline.printSheetPDF(photo: photo, spec: targetSpec, paper: paper))
         }
     }
 
     private func exportData(
         _ cg: CGImage, _ metrics: FaceMetrics, _ spec: PhotoSpec,
-        _ backgroundHex: String?, _ brightnessBoost: Double, _ skinSmoothing: Double
+        _ backgroundHex: String?, _ brightnessBoost: Double, _ skinSmoothing: Double,
+        _ cropAdjustment: ExportGeometry.CropAdjustment = .identity
     ) -> Data? {
         let opts = ExportPipeline.Options(
             replaceBackground: spec.digitalEditPolicy == .allowed,
             backgroundHex: backgroundHex,
             brightnessBoost: brightnessBoost,
-            skinSmoothing: skinSmoothing)
+            skinSmoothing: skinSmoothing,
+            cropAdjustment: cropAdjustment)
         guard let out = try? pipeline.export(image: cg, spec: spec, metrics: metrics, options: opts) else {
             return nil
         }
@@ -144,13 +175,15 @@ final class PhotoImporter: @unchecked Sendable {
     private func sheetData(
         _ cg: CGImage, _ metrics: FaceMetrics, _ spec: PhotoSpec,
         _ backgroundHex: String?, _ brightnessBoost: Double, _ skinSmoothing: Double,
+        _ cropAdjustment: ExportGeometry.CropAdjustment,
         _ paper: ExportPipeline.PrintPaper
     ) -> Data? {
         let opts = ExportPipeline.Options(
             replaceBackground: spec.digitalEditPolicy == .allowed,
             backgroundHex: backgroundHex,
             brightnessBoost: brightnessBoost,
-            skinSmoothing: skinSmoothing)
+            skinSmoothing: skinSmoothing,
+            cropAdjustment: cropAdjustment)
         guard let photo = try? pipeline.export(image: cg, spec: spec, metrics: metrics, options: opts),
               let sheet = pipeline.printSheet(photo: photo, spec: spec, paper: paper) else { return nil }
         return try? pipeline.jpegData(sheet.image, dpi: spec.dpi)
@@ -178,12 +211,20 @@ final class PhotoImporter: @unchecked Sendable {
     }
     func reexport(spec targetSpec: PhotoSpec, backgroundHex: String?,
                   brightnessBoost: Double = 0, skinSmoothing: Double = 0,
+                  cropAdjustment: ExportGeometry.CropAdjustment = .identity,
                   completion: @escaping @Sendable ((data: Data, report: ComplianceReport)?) -> Void) {
         completion(nil)
     }
     func printSheet(spec targetSpec: PhotoSpec, paper: ExportPipeline.PrintPaper, backgroundHex: String?,
                     brightnessBoost: Double = 0, skinSmoothing: Double = 0,
+                    cropAdjustment: ExportGeometry.CropAdjustment = .identity,
                     completion: @escaping @Sendable (Data?) -> Void) {
+        completion(nil)
+    }
+    func printSheetPDF(spec targetSpec: PhotoSpec, paper: ExportPipeline.PrintPaper, backgroundHex: String?,
+                       brightnessBoost: Double = 0, skinSmoothing: Double = 0,
+                       cropAdjustment: ExportGeometry.CropAdjustment = .identity,
+                       completion: @escaping @Sendable (Data?) -> Void) {
         completion(nil)
     }
     #endif

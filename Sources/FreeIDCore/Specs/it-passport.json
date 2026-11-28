@@ -1,0 +1,22 @@
+{
+  "id": "it-passport",
+  "country": "IT",
+  "docType": "passport",
+  "displayName": { "en": "Italy Passport / ID", "zh": "意大利护照 / 身份证" },
+  "outputSize": { "widthMM": 35, "heightMM": 45 },
+  "dpi": 300,
+  "headHeight": { "min": 32, "max": 36 },
+  "eyeLineFromBottom": { "min": 27, "max": 33 },
+  "background": {
+    "name": { "en": "White", "zh": "白色" },
+    "hex": "#FFFFFF",
+    "toleranceDeltaE": 12,
+    "minUniformity": 0.88
+  },
+  "digitalEditPolicy": "strict",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "allowedNoGlare",
+  "fileSpec": null,
+  "officialSourceURL": "https://www.poliziadistato.it/articolo/1087",
+  "lastVerified": "2026-11-28"
+}

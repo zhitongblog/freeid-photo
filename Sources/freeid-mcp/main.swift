@@ -74,7 +74,7 @@ func toolList() -> [[String: Any]] {
                                 "replaceBackground": ["type": "boolean"],
                                 "brightnessBoost": ["type": "number"],
                                 "skinSmoothing": ["type": "number"],
-                                "paper": ["type": "string", "enum": ["4x6", "5x7", "a4"]]],
+                                "paper": ["type": "string", "enum": ["4x6", "l", "5x7", "a4"]]],
                              "required": ["path", "spec", "out"]]])
     }
     return tools
@@ -135,10 +135,18 @@ func callTool(name: String, args: [String: Any]) -> (text: String, isError: Bool
             var note = ""
             if let paperName = args["paper"] as? String {
                 let papers: [String: ExportPipeline.PrintPaper] = [
-                    "4x6": .fourBySix, "5x7": .fiveBySeven, "a4": .a4,
+                    "4x6": .fourBySix, "l": .lSize, "lsize": .lSize, "5x7": .fiveBySeven, "a4": .a4,
                 ]
                 guard let paper = papers[paperName.lowercased()] else {
-                    return ("unknown paper \(paperName) — use 4x6, 5x7 or a4", true)
+                    return ("unknown paper \(paperName) — use 4x6, l, 5x7 or a4", true)
+                }
+                if (out as NSString).pathExtension.lowercased() == "pdf" {
+                    guard let pdfData = pipeline.printSheetPDF(photo: outImage, spec: spec, paper: paper) else {
+                        return ("print sheet PDF render failed", true)
+                    }
+                    try pdfData.write(to: URL(fileURLWithPath: out))
+                    let copies = pipeline.copiesPerSheet(spec: spec, paper: paper)
+                    return ("wrote PDF (\(pdfData.count / 1024)KB) to \(out) (\(copies) copies on \(paperName))", false)
                 }
                 guard let sheet = pipeline.printSheet(photo: outImage, spec: spec, paper: paper) else {
                     return ("print sheet render failed", true)

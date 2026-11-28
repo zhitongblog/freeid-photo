@@ -173,6 +173,26 @@ final class ExportGeometryTests: XCTestCase {
         XCTAssertLessThanOrEqual(r.x + r.width, 1200.0001)
         XCTAssertLessThanOrEqual(r.y + r.height, 1200.0001)
     }
+
+    func testCropAdjustmentZoomAndOffsetShiftCropDeterministically() throws {
+        let s = try spec()
+        let m = FaceMetrics(
+            imageWidth: 2000, imageHeight: 2000, faceCount: 1,
+            crownY: 0.30, chinY: 0.60, eyeLineY: 0.40, faceCenterX: 0.5,
+            rollDegrees: 0, yawDegrees: 0, pitchDegrees: 0,
+            eyesOpen: true, mouthClosed: true, neutralExpression: true,
+            backgroundUniformity: 0.95, backgroundMeanHex: "#FFFFFF",
+            glassesDetected: false, glareOnGlasses: false, brightness: 0.6)
+        let base = ExportGeometry.idealCropRect(imageWidth: 2000, imageHeight: 2000, spec: s, metrics: m)
+        let zoomed = ExportGeometry.idealCropRect(
+            imageWidth: 2000, imageHeight: 2000, spec: s, metrics: m,
+            adjustment: .init(zoom: 1.15, offsetX: 0.05, offsetY: -0.05))
+        XCTAssertLessThan(zoomed.width, base.width, "zoom > 1 shrinks crop window")
+        XCTAssertLessThan(zoomed.height, base.height)
+
+        let shifted = ExportGeometry.reprojected(m, spec: s, adjustment: .init(zoom: 1.0, offsetX: 0.05, offsetY: 0.05))
+        XCTAssertEqual(shifted.faceCenterX, 0.55, accuracy: 0.005)
+    }
 }
 
 /// Reprojection is the fix for "face position easily fails": raw full-frame metrics are

@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import FreeIDCore
 #if canImport(UIKit)
 import UIKit
@@ -6,14 +7,17 @@ import Photos
 #endif
 
 /// Shows the finished spec-sized photo, lets the user switch specs on the fly, pick a
-/// background color or gently adjust brightness & skin texture (on edit-allowed specs), and
-/// save, share, or tile onto a print sheet.
+/// background color, fine-tune framing, inspect the compliance checklist, gently adjust
+/// brightness & skin texture (on edit-allowed specs), and save, share, or tile onto a print sheet.
 struct ResultScreen: View {
     @Bindable var model: CaptureViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
     @State private var saveState: SaveState = .idle
     @State private var showingPrintSheet = false
     @State private var showingSpecSwitcher = false
+    @State private var checklistExpanded = false
+    @State private var framingExpanded = false
 
     enum SaveState { case idle, saving, saved, failed }
 
@@ -150,6 +154,125 @@ struct ResultScreen: View {
         if model.canRetouchPortrait {
             adjustmentsCard
         }
+
+        framingCard
+
+        if let report = model.resultReport {
+            checklistCard(report)
+        }
+    }
+
+    private var framingCard: some View {
+        DisclosureGroup(isExpanded: $framingExpanded) {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "plus.magnifyingglass")
+                        .foregroundStyle(.secondary).frame(width: 20)
+                    Text(S.zoomLabel.t)
+                        .font(.caption).foregroundStyle(.secondary).frame(width: 68, alignment: .leading)
+                    Slider(value: $model.cropAdjustment.zoom, in: 0.80...1.25, step: 0.02) {
+                        Text(S.zoomLabel.t)
+                    } onEditingChanged: { editing in
+                        if !editing { model.reexportCurrent() }
+                    }
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.up.and.down")
+                        .foregroundStyle(.secondary).frame(width: 20)
+                    Text(S.verticalLabel.t)
+                        .font(.caption).foregroundStyle(.secondary).frame(width: 68, alignment: .leading)
+                    Slider(value: $model.cropAdjustment.offsetY, in: -0.18...0.18, step: 0.01) {
+                        Text(S.verticalLabel.t)
+                    } onEditingChanged: { editing in
+                        if !editing { model.reexportCurrent() }
+                    }
+                }
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.left.and.right")
+                        .foregroundStyle(.secondary).frame(width: 20)
+                    Text(S.horizontalLabel.t)
+                        .font(.caption).foregroundStyle(.secondary).frame(width: 68, alignment: .leading)
+                    Slider(value: $model.cropAdjustment.offsetX, in: -0.18...0.18, step: 0.01) {
+                        Text(S.horizontalLabel.t)
+                    } onEditingChanged: { editing in
+                        if !editing { model.reexportCurrent() }
+                    }
+                }
+                HStack {
+                    Label(
+                        model.isFramingWithinSpec ? S.framingInSpec.t : S.framingOutOfSpec.t,
+                        systemImage: model.isFramingWithinSpec ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(model.isFramingWithinSpec ? .green : .orange)
+                    Spacer()
+                    if !model.cropAdjustment.isIdentity {
+                        Button(S.resetFraming.t) {
+                            model.resetCropAdjustment()
+                        }
+                        .font(.caption)
+                    }
+                }
+            }
+            .padding(.top, 8)
+        } label: {
+            Label(S.adjustFraming.t, systemImage: "crop")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
+    }
+
+    private func checklistCard(_ report: ComplianceReport) -> some View {
+        let langCode = (BrandLang.current == .zh || BrandLang.current == .zhTW) ? "zh" : "en"
+        let bgHandled = spec.digitalEditPolicy == .allowed
+        let effectiveChecks = report.checks.map { check -> (CheckResult, CheckStatus) in
+            if bgHandled && check.id.hasPrefix("background.") {
+                return (check, .pass)
+            }
+            return (check, check.status)
+        }
+        let passCount = effectiveChecks.filter { $0.1 == .pass }.count
+
+        return DisclosureGroup(isExpanded: $checklistExpanded) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(effectiveChecks, id: \.0.id) { check, status in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: status == .pass ? "checkmark.circle.fill" : (status == .warn ? "exclamationmark.circle.fill" : "xmark.circle.fill"))
+                            .foregroundStyle(status == .pass ? .green : (status == .warn ? .orange : .red))
+                            .font(.caption)
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(check.title.text(forLanguage: langCode))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Text(check.detail.text(forLanguage: langCode))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
+        } label: {
+            HStack {
+                Label(S.complianceChecklistTitle.t, systemImage: "checklist")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
+                Spacer()
+                Text(String(format: S.compliancePassCount.t, passCount, effectiveChecks.count))
+                    .font(.caption2)
+                    .foregroundStyle(passCount == effectiveChecks.count ? .green : .secondary)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
     }
 
     private var adjustmentsCard: some View {
@@ -300,7 +423,12 @@ struct ResultScreen: View {
         guard let data = imageData else { return }
         saveState = .saving
         PhotoLibrarySaver.save(data) { ok in
-            Task { @MainActor in saveState = ok ? .saved : .failed }
+            Task { @MainActor in
+                saveState = ok ? .saved : .failed
+                if ok && model.recordSuccessfulSave() {
+                    requestReview()
+                }
+            }
         }
     }
 

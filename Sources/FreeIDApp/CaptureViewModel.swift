@@ -17,6 +17,7 @@ final class CaptureViewModel {
     var selectedSpec: PhotoSpec {
         didSet {
             camera.spec = selectedSpec
+            recordRecentSpec(selectedSpec.id)
             // Sync default background swatch when switching to a general spec whose default
             // is e.g. blue (cn-grad 480x640), and automatically re-export if ResultScreen is open!
             if selectedSpec.docType == .general {
@@ -26,11 +27,50 @@ final class CaptureViewModel {
                 brightnessBoost = 0
                 skinSmoothing = 0
             }
+            cropAdjustment = .identity
             if showResult && exportedData != nil {
                 reexportCurrent()
             }
         }
     }
+
+    enum ShutterMode: String, CaseIterable, Sendable {
+        case manual, timer3, timer5, auto
+
+        var next: ShutterMode {
+            switch self {
+            case .manual: return .timer3
+            case .timer3: return .timer5
+            case .timer5: return .auto
+            case .auto:   return .manual
+            }
+        }
+
+        var timerSeconds: Int? {
+            switch self {
+            case .timer3: return 3
+            case .timer5: return 5
+            case .manual, .auto: return nil
+            }
+        }
+    }
+
+    /// Capture trigger mode: manual tap, 3s/5s self-timer, or auto-capture when aligned.
+    var shutterMode: ShutterMode = .manual {
+        didSet {
+            cancelCountdown()
+            readySince = nil
+        }
+    }
+    /// Active countdown ticks remaining (nil when not counting down).
+    var countdownRemaining: Int?
+    private var countdownTask: Task<Void, Never>?
+
+    /// Most recently selected bundled spec IDs (persisted in UserDefaults, max 5).
+    private(set) var recentSpecIDs: [String] = []
+    private static let recentSpecsKey = "freeid.recentSpecIDs"
+    private static let saveCountKey = "freeid.successfulSaveCount"
+    private static let lastReviewedVersionKey = "freeid.lastReviewedVersion"
 
     /// Latest live compliance report from the camera (nil until the first frame).
     var liveReport: ComplianceReport?
@@ -48,6 +88,8 @@ final class CaptureViewModel {
 
     /// Post-hoc compliance report on imported/history photos (or when switching spec on ResultScreen).
     var importReport: ComplianceReport?
+    /// Full compliance checklist report for the active result (both camera and library).
+    var resultReport: ComplianceReport?
     /// True while a picked photo is being decoded and exported.
     var isImporting = false
 
@@ -61,6 +103,8 @@ final class CaptureViewModel {
     var brightnessBoost: Double = 0.0
     /// Natural skin smoothing (0.0 ... 1.0) on edit-allowed specs.
     var skinSmoothing: Double = 0.0
+    /// Optional crop fine-tuning (zoom & vertical/horizontal nudge) on the result screen.
+    var cropAdjustment: ExportGeometry.CropAdjustment = .identity
 
     /// True when the back camera is active.
     var usingBackCamera = false
@@ -77,7 +121,12 @@ final class CaptureViewModel {
     init() {
         let lib = (try? SpecLibrary.bundled()) ?? SpecLibrary(specs: [])
         self.library = lib
-        self.selectedSpec = lib.spec(id: "cn-1inch") ?? lib.specs.first ?? CaptureViewModel.placeholderSpec
+        let savedRecents = UserDefaults.standard.stringArray(forKey: Self.recentSpecsKey) ?? []
+        self.recentSpecIDs = savedRecents.filter { lib.spec(id: $0) != nil }
+        self.selectedSpec = (savedRecents.first.flatMap { lib.spec(id: $0) })
+            ?? lib.spec(id: "cn-1inch")
+            ?? lib.specs.first
+            ?? CaptureViewModel.placeholderSpec
         self.historyEntries = historyStore.loadEntries()
         camera.spec = selectedSpec
         camera.onReport = { [weak self] report in
@@ -85,9 +134,78 @@ final class CaptureViewModel {
         }
     }
 
+    var recentSpecs: [PhotoSpec] {
+        recentSpecIDs.compactMap { library.spec(id: $0) }
+    }
+
+    private func recordRecentSpec(_ id: String) {
+        guard library.spec(id: id) != nil else { return }
+        var list = recentSpecIDs.filter { $0 != id }
+        list.insert(id, at: 0)
+        if list.count > 5 { list = Array(list.prefix(5)) }
+        recentSpecIDs = list
+        UserDefaults.standard.set(list, forKey: Self.recentSpecsKey)
+    }
+
+    /// Record a successful save of a photo or print sheet. Returns true once per app version
+    /// starting on the 2nd successful save so the UI can gently request an App Store review.
+    func recordSuccessfulSave() -> Bool {
+        let count = UserDefaults.standard.integer(forKey: Self.saveCountKey) + 1
+        UserDefaults.standard.set(count, forKey: Self.saveCountKey)
+        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
+        let lastReviewed = UserDefaults.standard.string(forKey: Self.lastReviewedVersionKey)
+        guard count >= 2, lastReviewed != currentVersion else { return false }
+        UserDefaults.standard.set(currentVersion, forKey: Self.lastReviewedVersionKey)
+        return true
+    }
+
+    /// Tapping the shutter either shoots immediately, starts/cancels the self-timer, or shoots immediately in auto mode.
+    func triggerShutter() {
+        if countdownRemaining != nil {
+            cancelCountdown()
+            return
+        }
+        guard let seconds = shutterMode.timerSeconds else {
+            capture()
+            return
+        }
+        startCountdown(seconds: seconds)
+    }
+
+    func cancelCountdown() {
+        countdownTask?.cancel()
+        countdownTask = nil
+        countdownRemaining = nil
+    }
+
+    private func startCountdown(seconds: Int) {
+        cancelCountdown()
+        countdownRemaining = seconds
+        countdownTask = Task { [weak self] in
+            for remaining in stride(from: seconds, through: 1, by: -1) {
+                guard !Task.isCancelled, let self else { return }
+                self.countdownRemaining = remaining
+                #if canImport(UIKit)
+                let gen = UIImpactFeedbackGenerator(style: .light)
+                gen.impactOccurred()
+                #endif
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.countdownRemaining = nil
+            self.countdownTask = nil
+            #if canImport(UIKit)
+            let gen = UIImpactFeedbackGenerator(style: .medium)
+            gen.impactOccurred()
+            #endif
+            self.capture()
+        }
+    }
+
     private func handleLiveReport(_ report: ComplianceReport) {
         liveReport = report
-        guard usingBackCamera, !showResult, !isCapturing, !isImporting else {
+        let autoEnabled = usingBackCamera || shutterMode == .auto
+        guard autoEnabled, !showResult, !isCapturing, !isImporting, countdownRemaining == nil else {
             readySince = nil
             return
         }
@@ -96,14 +214,17 @@ final class CaptureViewModel {
         if hint == .ready {
             if readySince == nil {
                 readySince = now
-                speakIfNeeded(hint: .ready, now: now)
+                if usingBackCamera { speakIfNeeded(hint: .ready, now: now) }
             } else if let since = readySince, now.timeIntervalSince(since) >= 1.2 {
                 readySince = nil
+                #if canImport(UIKit)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                #endif
                 capture()
             }
         } else {
             readySince = nil
-            speakIfNeeded(hint: hint, now: now)
+            if usingBackCamera { speakIfNeeded(hint: hint, now: now) }
         }
     }
 
@@ -155,6 +276,12 @@ final class CaptureViewModel {
         abs(brightnessBoost) > 0.005 || skinSmoothing > 0.005
     }
 
+    var isFramingWithinSpec: Bool {
+        guard let report = resultReport else { return true }
+        let framingIDs: Set<String> = ["headHeight", "eyeLine", "centering"]
+        return !report.checks.contains { framingIDs.contains($0.id) && $0.status == .fail }
+    }
+
     var backgroundLockedToSpec: Bool {
         selectedSpec.digitalEditPolicy == .allowed && selectedSpec.docType != .general
     }
@@ -173,9 +300,14 @@ final class CaptureViewModel {
         reexportCurrent()
     }
 
+    /// Reset crop zoom/position fine-tuning back to automatic spec framing.
+    func resetCropAdjustment() {
+        cropAdjustment = .identity
+        reexportCurrent()
+    }
+
     /// Re-export the active shot (camera or library/history) with current `selectedSpec`,
-    /// `backgroundHex`, `brightnessBoost`, and `skinSmoothing`. Generation-stamped so rapid
-    /// slider drags never apply stale frames out of order.
+    /// `backgroundHex`, `brightnessBoost`, `skinSmoothing`, and `cropAdjustment`.
     func reexportCurrent() {
         guard exportedData != nil else { return }
         reexportGeneration += 1
@@ -184,40 +316,62 @@ final class CaptureViewModel {
         let hex = canChooseBackground ? backgroundHex : nil
         let bri = canRetouchPortrait ? brightnessBoost : 0
         let smooth = canRetouchPortrait ? skinSmoothing : 0
+        let adj = cropAdjustment
 
         switch resultSource {
         case .camera:
-            camera.reexport(spec: spec, backgroundHex: hex, brightnessBoost: bri, skinSmoothing: smooth) { [weak self] data in
+            camera.reexport(spec: spec, backgroundHex: hex, brightnessBoost: bri, skinSmoothing: smooth, cropAdjustment: adj) { [weak self] res in
                 Task { @MainActor in
-                    guard let self, self.reexportGeneration == gen, let data else { return }
-                    self.exportedData = data
+                    guard let self, self.reexportGeneration == gen, let res else { return }
+                    self.exportedData = res.data
+                    self.resultReport = res.report
                 }
             }
         case .library:
-            importer.reexport(spec: spec, backgroundHex: hex, brightnessBoost: bri, skinSmoothing: smooth) { [weak self] res in
+            importer.reexport(spec: spec, backgroundHex: hex, brightnessBoost: bri, skinSmoothing: smooth, cropAdjustment: adj) { [weak self] res in
                 Task { @MainActor in
                     guard let self, self.reexportGeneration == gen, let res else { return }
                     self.exportedData = res.data
                     self.importReport = res.report
+                    self.resultReport = res.report
                 }
             }
         }
     }
 
-    /// Build a print sheet from whichever source produced the current result.
+    /// Build a print sheet (JPEG) from whichever source produced the current result.
     func makePrintSheet(paper: ExportPipeline.PrintPaper,
                         completion: @escaping @Sendable (Data?) -> Void) {
         let spec = selectedSpec
         let hex = canChooseBackground ? backgroundHex : nil
         let bri = canRetouchPortrait ? brightnessBoost : 0
         let smooth = canRetouchPortrait ? skinSmoothing : 0
+        let adj = cropAdjustment
         switch resultSource {
         case .camera:
             camera.printSheet(spec: spec, paper: paper, backgroundHex: hex,
-                              brightnessBoost: bri, skinSmoothing: smooth, completion: completion)
+                              brightnessBoost: bri, skinSmoothing: smooth, cropAdjustment: adj, completion: completion)
         case .library:
             importer.printSheet(spec: spec, paper: paper, backgroundHex: hex,
-                                brightnessBoost: bri, skinSmoothing: smooth, completion: completion)
+                                brightnessBoost: bri, skinSmoothing: smooth, cropAdjustment: adj, completion: completion)
+        }
+    }
+
+    /// Build a true-size PDF print sheet from whichever source produced the current result.
+    func makePrintSheetPDF(paper: ExportPipeline.PrintPaper,
+                           completion: @escaping @Sendable (Data?) -> Void) {
+        let spec = selectedSpec
+        let hex = canChooseBackground ? backgroundHex : nil
+        let bri = canRetouchPortrait ? brightnessBoost : 0
+        let smooth = canRetouchPortrait ? skinSmoothing : 0
+        let adj = cropAdjustment
+        switch resultSource {
+        case .camera:
+            camera.printSheetPDF(spec: spec, paper: paper, backgroundHex: hex,
+                                 brightnessBoost: bri, skinSmoothing: smooth, cropAdjustment: adj, completion: completion)
+        case .library:
+            importer.printSheetPDF(spec: spec, paper: paper, backgroundHex: hex,
+                                   brightnessBoost: bri, skinSmoothing: smooth, cropAdjustment: adj, completion: completion)
         }
     }
 
@@ -228,10 +382,12 @@ final class CaptureViewModel {
     /// Import a photo from the user's library (or from local History when `saveToHistory == false`).
     func importPhoto(_ fileData: Data, metricsOverride: FaceMetrics? = nil, saveToHistory: Bool = true) {
         guard !isImporting else { return }
+        cancelCountdown()
         isImporting = true
         captureError = nil
         brightnessBoost = 0
         skinSmoothing = 0
+        cropAdjustment = .identity
         let spec = selectedSpec
         let hex = canChooseBackground ? backgroundHex : nil
         importer.load(fileData, spec: spec, backgroundHex: hex,
@@ -244,6 +400,7 @@ final class CaptureViewModel {
                     self.resultSource = .library
                     self.exportedData = outcome.data
                     self.importReport = outcome.report
+                    self.resultReport = outcome.report
                     if saveToHistory {
                         self.recordHistory(jpegData: outcome.sourceJPEG, metrics: outcome.metrics, specID: spec.id)
                     }
@@ -400,10 +557,12 @@ final class CaptureViewModel {
 
     func capture() {
         guard !isCapturing else { return }
+        cancelCountdown()
         isCapturing = true
         captureError = nil
         brightnessBoost = 0
         skinSmoothing = 0
+        cropAdjustment = .identity
         let spec = selectedSpec
         camera.captureAndExport(backgroundHex: canChooseBackground ? backgroundHex : nil) { [weak self] outcome in
             Task { @MainActor in
@@ -412,6 +571,7 @@ final class CaptureViewModel {
                 if let outcome {
                     self.resultSource = .camera
                     self.importReport = nil
+                    self.resultReport = outcome.report
                     self.exportedData = outcome.exportedData
                     self.recordHistory(jpegData: outcome.sourceJPEG, metrics: outcome.metrics, specID: spec.id)
                     self.showResult = true

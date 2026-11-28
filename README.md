@@ -67,7 +67,7 @@ and the per-country background-color policy.
 ## Spec data
 
 Specs live as one JSON file per country+document in `Sources/FreeIDCore/Specs/`. Each
-carries `officialSourceURL` and `lastVerified`. 24 specs across 12 countries & regions:
+carries `officialSourceURL` and `lastVerified`. 30 specs across 17 countries & regions:
 
 | Country / Region | Specs | Edit policy |
 |---|---|---|
@@ -78,11 +78,16 @@ carries `officialSourceURL` and `lastVerified`. 24 specs across 12 countries & r
 | Canada | passport (50×70mm) | strict |
 | UK | passport | strict |
 | Australia | passport | strict |
+| New Zealand | passport (35×45mm) | strict |
+| Germany | passport / ID (35×45mm) | strict |
+| France | passport / ID (35×45mm) | strict |
+| Italy | passport / ID (35×45mm) | strict |
 | South Korea | passport | strict |
 | Schengen / EU | visa | allowed |
-| Japan | visa (45×45mm), resume / residence card (30×40mm) | allowed |
+| Japan | passport (35×45mm), visa (45×45mm), resume / residence card (30×40mm) | allowed |
 | India | passport (630×810px), e-visa 2×2 | allowed |
 | Singapore | passport (400×514px) | allowed |
+| Malaysia | passport (35×50mm) | allowed |
 
 Dimensions are verified against official government sources (linked per spec). Where a
 government does not publish an explicit eye-line position, that range is derived from the
@@ -137,10 +142,10 @@ compiled into a Release build.
 - [x] FreeIDCore: spec model, library, validator, color math
 - [x] freeidctl CLI: specs / validate (image or JSON) / export / print sheet
 - [x] VisionComplianceEngine: FaceMetrics from a real image (face landmarks, crown segmentation, glasses & lens glare, cheek lighting symmetry, smile check)
-- [x] ExportPipeline: crop / align / background replace / portrait brightness & skin refinement / KB size window / print sheet
-- [x] FreeIDApp: SwiftUI live-compliance viewfinder + spec picker + result spec switcher + local history originals
-- [x] freeid-mcp: MCP server (list/get/validate/export, single photo or print sheet)
+- [x] ExportPipeline: auto-level roll correction / crop & framing fine-tune / halo-reduced background replace / portrait brightness & skin refinement / KB size window / JPEG & true-size PDF print sheets
+- [x] FreeIDApp: SwiftUI live-compliance viewfinder (manual, 3s/5s timer, auto-capture) + spec picker (recent + mm/px custom) + result spec switcher, framing controls & compliance checklist + local history originals
+- [x] freeid-mcp: MCP server (list/get/validate/export, single photo or JPEG/PDF print sheet)
 - [x] Photo-library import & local history originals: use a photo you already have or re-export a previous shot in 1 tap
-- [x] Print sheets: 4×6″ / 5×7″ / A4, centred with cut guides, DPI stamped into the file
-- [x] 24 specs across 12 countries/regions, dimensions verified against official sources
+- [x] Print sheets: 4×6″ / L-size (89×127mm) / 5×7″ / A4, centred with cut guides, DPI-stamped JPEG, true-size PDF & AirPrint
+- [x] 30 specs across 17 countries/regions, dimensions verified against official sources
 - [x] App Store Connect automation & localized store assets across all 8 languages (`en-US`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `fr-FR`, `de-DE`, `it`)

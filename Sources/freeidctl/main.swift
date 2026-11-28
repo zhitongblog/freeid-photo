@@ -184,14 +184,26 @@ case "export":
     do {
         var out = try pipeline.export(image: cg, spec: spec, metrics: metrics, options: opts)
         var note = ""
-        if flag("sheet") {
+        let isSheet = flag("sheet")
+        let isPDF = (outPath as NSString).pathExtension.lowercased() == "pdf"
+        if isSheet {
             let name = (option("paper") ?? "4x6").lowercased()
             let paper: ExportPipeline.PrintPaper
             switch name {
             case "4x6", "6x4": paper = .fourBySix
+            case "l", "l-size", "lsize": paper = .lSize
             case "5x7", "7x5": paper = .fiveBySeven
             case "a4":         paper = .a4
-            default: fail("bad --paper (use 4x6, 5x7 or a4)")
+            default: fail("bad --paper (use 4x6, l, 5x7 or a4)")
+            }
+            if isPDF {
+                guard let pdfData = pipeline.printSheetPDF(photo: out, spec: spec, paper: paper) else {
+                    fail("print sheet PDF render failed")
+                }
+                try pdfData.write(to: URL(fileURLWithPath: outPath))
+                let copies = pipeline.copiesPerSheet(spec: spec, paper: paper)
+                print("wrote PDF (\(pdfData.count / 1024)KB) → \(outPath) — \(copies) copies on \(name)")
+                exit(0)
             }
             guard let sheet = pipeline.printSheet(photo: out, spec: spec, paper: paper) else {
                 fail("print sheet render failed")
@@ -199,7 +211,6 @@ case "export":
             out = sheet.image
             note = " — \(sheet.copies) copies on \(name)"
         }
-        let isSheet = flag("sheet")
         let data = (outPath as NSString).pathExtension.lowercased() == "png"
             ? try pipeline.pngData(out)
             : (isSheet ? try pipeline.jpegData(out, dpi: spec.dpi) : try pipeline.jpegData(out, spec: spec))

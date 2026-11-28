@@ -286,6 +286,75 @@ enum S {
         fr: "Impossible de créer la planche — réessayez",
         de: "Bogen konnte nicht erstellt werden — erneut versuchen",
         it: "Impossibile creare il foglio — riprova")
+    static let printAirPrint = Loc8(zh: "AirPrint 直接打印", zhTW: "AirPrint 直接列印", en: "Print with AirPrint",
+        ja: "AirPrint で印刷", ko: "AirPrint로 바로 인쇄", fr: "Imprimer via AirPrint",
+        de: "Über AirPrint drucken", it: "Stampa con AirPrint")
+    static let exportPDF = Loc8(zh: "分享 1:1 尺寸 PDF", zhTW: "分享 1:1 尺寸 PDF", en: "Share true-size PDF",
+        ja: "原寸 PDF を共有", ko: "실제 크기 PDF 공유", fr: "Partager en PDF (taille réelle)",
+        de: "Originalgröße als PDF teilen", it: "Condividi PDF 1:1")
+    static let paperLSize = Loc8(zh: "L判", zhTW: "L判", en: "L-size", ja: "L判", ko: "L판",
+        fr: "L (89×127)", de: "L-Format", it: "L (89×127)")
+
+    // Shutter modes (manual / timer / auto-capture)
+    static let shutterManual = Loc8(zh: "手动", zhTW: "手動", en: "Manual", ja: "手動", ko: "수동",
+        fr: "Manuel", de: "Manuell", it: "Manuale")
+    static let shutterTimer3 = Loc8(zh: "3秒", zhTW: "3秒", en: "3s", ja: "3秒", ko: "3초",
+        fr: "3 s", de: "3 s", it: "3 s")
+    static let shutterTimer5 = Loc8(zh: "5秒", zhTW: "5秒", en: "5s", ja: "5秒", ko: "5초",
+        fr: "5 s", de: "5 s", it: "5 s")
+    static let shutterAuto = Loc8(zh: "自动", zhTW: "自動", en: "Auto", ja: "自動", ko: "자동",
+        fr: "Auto", de: "Auto", it: "Auto")
+    static let autoCaptureHint = Loc8(zh: "自动抓拍已开启 · 对准绿框保持 1 秒自动拍",
+        zhTW: "自動抓拍已開啟 · 對準綠框保持 1 秒自動拍",
+        en: "Auto-capture on — hold steady in green outline",
+        ja: "自動撮影オン · 緑枠に合わせて 1 秒キープ",
+        ko: "자동 촬영 켜짐 · 초록 테두리에 맞추고 1초 유지",
+        fr: "Capture auto — restez immobile dans le cadre vert",
+        de: "Auto-Auslöser aktiv — im grünen Rahmen stillhalten",
+        it: "Scatto automatico — resta fermo nella sagoma verde")
+
+    // Spec picker enhancements (recent + px unit)
+    static let recentSpecs = Loc8(zh: "最近使用", zhTW: "最近使用", en: "Recent", ja: "最近使った規格",
+        ko: "최근 사용", fr: "Récents", de: "Zuletzt verwendet", it: "Recenti")
+    static let unitMM = Loc8(zh: "毫米 (mm)", zhTW: "公釐 (mm)", en: "mm", ja: "mm", ko: "mm",
+        fr: "mm", de: "mm", it: "mm")
+    static let unitPX = Loc8(zh: "像素 (px)", zhTW: "像素 (px)", en: "px", ja: "px", ko: "px",
+        fr: "px", de: "px", it: "px")
+    static let widthPX = Loc8(zh: "宽 (px)", zhTW: "寬 (px)", en: "Width (px)", ja: "幅 (px)",
+        ko: "가로 (px)", fr: "Largeur (px)", de: "Breite (px)", it: "Larghezza (px)")
+    static let heightPX = Loc8(zh: "高 (px)", zhTW: "高 (px)", en: "Height (px)", ja: "高さ (px)",
+        ko: "세로 (px)", fr: "Hauteur (px)", de: "Höhe (px)", it: "Altezza (px)")
+
+    // Result screen: framing adjustment & compliance checklist
+    static let adjustFraming = Loc8(zh: "微调构图", zhTW: "微調構圖", en: "Fine-tune framing",
+        ja: "構図を微調整", ko: "구도 미세 조정", fr: "Ajuster le cadrage",
+        de: "Ausschnitt feinjustieren", it: "Regola inquadratura")
+    static let zoomLabel = Loc8(zh: "缩放", zhTW: "縮放", en: "Zoom", ja: "ズーム", ko: "확대/축소",
+        fr: "Zoom", de: "Zoom", it: "Zoom")
+    static let verticalLabel = Loc8(zh: "上下", zhTW: "上下", en: "Vertical", ja: "上下", ko: "상하",
+        fr: "Vertical", de: "Vertikal", it: "Verticale")
+    static let horizontalLabel = Loc8(zh: "左右", zhTW: "左右", en: "Horizontal", ja: "左右", ko: "좌우",
+        fr: "Horizontal", de: "Horizontal", it: "Orizzontale")
+    static let framingInSpec = Loc8(zh: "构图仍在规格范围内", zhTW: "構圖仍在規格範圍內",
+        en: "Framing is within spec", ja: "規格内の構図です", ko: "규격 범위 내 구도입니다",
+        fr: "Cadrage conforme à la norme", de: "Ausschnitt innerhalb der Norm", it: "Inquadratura a norma")
+    static let framingOutOfSpec = Loc8(zh: "提示：当前微调略超出官方头高/居中范围",
+        zhTW: "提示：目前微調略超出官方頭高/居中範圍",
+        en: "Note: current framing is slightly outside official head/center bounds",
+        ja: "注意：公式の頭サイズ・中央基準をやや超えています",
+        ko: "안내: 공식 머리 크기/중앙 범위를 약간 벗어났습니다",
+        fr: "Attention : cadrage légèrement hors limites officielles",
+        de: "Hinweis: Ausschnitt leicht außerhalb der offiziellen Vorgaben",
+        it: "Nota: inquadratura leggermente fuori dai limiti ufficiali")
+    static let resetFraming = Loc8(zh: "恢复自动构图", zhTW: "恢復自動構圖", en: "Reset framing",
+        ja: "自動構図に戻す", ko: "자동 구도로 복원", fr: "Rétablir le cadrage",
+        de: "Ausschnitt zurücksetzen", it: "Ripristina inquadratura")
+    static let complianceChecklistTitle = Loc8(zh: "合规自检清单", zhTW: "合規自檢清單",
+        en: "Compliance checklist", ja: "規格チェック項目", ko: "규격 자가 점검",
+        fr: "Liste de contrôle", de: "Prüfbericht", it: "Controllo conformità")
+    static let compliancePassCount = Loc8(zh: "%d/%d 项通过", zhTW: "%d/%d 項通過",
+        en: "%d/%d passed", ja: "%d/%d 項目クリア", ko: "%d/%d 항목 통과",
+        fr: "%d/%d conformes", de: "%d/%d bestanden", it: "%d/%d superati")
 }
 
 /// Localized country / document-type / color names, composed for spec rows.
@@ -304,6 +373,11 @@ enum SpecText {
         case "JP": return Loc8(zh: "日本", zhTW: "日本", en: "Japan", ja: "日本", ko: "일본", fr: "Japon", de: "Japan", it: "Giappone")
         case "SG": return Loc8(zh: "新加坡", zhTW: "新加坡", en: "Singapore", ja: "シンガポール", ko: "싱ガ포르".replacingOccurrences(of: "ガ", with: "가"), fr: "Singapour", de: "Singapur", it: "Singapore")
         case "EU": return Loc8(zh: "申根", zhTW: "申根", en: "Schengen", ja: "シェンゲン", ko: "솅겐", fr: "Schengen", de: "Schengen", it: "Schengen")
+        case "DE": return Loc8(zh: "德国", zhTW: "德國", en: "Germany", ja: "ドイツ", ko: "독일", fr: "Allemagne", de: "Deutschland", it: "Germania")
+        case "FR": return Loc8(zh: "法国", zhTW: "法國", en: "France", ja: "フランス", ko: "프랑스", fr: "France", de: "Frankreich", it: "Francia")
+        case "IT": return Loc8(zh: "意大利", zhTW: "義大利", en: "Italy", ja: "イタリア", ko: "이탈리아", fr: "Italie", de: "Italien", it: "Italia")
+        case "NZ": return Loc8(zh: "新西兰", zhTW: "紐西蘭", en: "New Zealand", ja: "ニュージーランド", ko: "뉴질랜드", fr: "Nouvelle-Zélande", de: "Neuseeland", it: "Nuova Zelanda")
+        case "MY": return Loc8(zh: "马来西亚", zhTW: "馬來西亞", en: "Malaysia", ja: "マレーシア", ko: "말레이시아", fr: "Malaisie", de: "Malaysia", it: "Malesia")
         case "CUSTOM": return Loc8(zh: "自定义", zhTW: "自訂", en: "Custom", ja: "カスタム", ko: "사용자 지정", fr: "Personnalisé", de: "Benutzerdefiniert", it: "Personalizzato")
         default: return Loc8(zh: code, zhTW: code, en: code, ja: code, ko: code, fr: code, de: code, it: code)
         }
@@ -368,6 +442,30 @@ enum SpecText {
             return Loc8(zh: "日本 履历书 / 在留卡 (30×40)", zhTW: "日本 履歷書 / 在留卡 (30×40)", en: "Japan Resume / Residence Card (30×40)",
                         ja: "日本 履歴書・在留カード (30×40)", ko: "일본 이력서·재류카드 (30×40)",
                         fr: "Japon CV / Carte de séjour (30×40)", de: "Japan Lebenslauf / Aufenthaltskarte", it: "Giappone CV / Carta di soggiorno")
+        case "jp-passport":
+            return Loc8(zh: "日本 护照 (35×45)", zhTW: "日本 護照 (35×45)", en: "Japan Passport (35×45)",
+                        ja: "日本 パスポート (35×45)", ko: "일본 여권 (35×45)",
+                        fr: "Japon Passeport (35×45)", de: "Japan Reisepass (35×45)", it: "Giappone Passaporto (35×45)")
+        case "de-passport":
+            return Loc8(zh: "德国 护照 / 身份证 (35×45)", zhTW: "德國 護照 / 身分證 (35×45)", en: "Germany Passport / ID (35×45)",
+                        ja: "ドイツ パスポート・身分証 (35×45)", ko: "독일 여권 / 신분증 (35×45)",
+                        fr: "Allemagne Passeport / CNI (35×45)", de: "Deutschland Reisepass / Ausweis", it: "Germania Passaporto / CI (35×45)")
+        case "fr-passport":
+            return Loc8(zh: "法国 护照 / 身份证 (35×45)", zhTW: "法國 護照 / 身分證 (35×45)", en: "France Passport / ID (35×45)",
+                        ja: "フランス パスポート・身分証 (35×45)", ko: "프랑스 여권 / 신분증 (35×45)",
+                        fr: "France Passeport / CNI (35×45)", de: "Frankreich Reisepass / Ausweis", it: "Francia Passaporto / CI (35×45)")
+        case "it-passport":
+            return Loc8(zh: "意大利 护照 / 身份证 (35×45)", zhTW: "義大利 護照 / 身分證 (35×45)", en: "Italy Passport / ID (35×45)",
+                        ja: "イタリア パスポート・身分証 (35×45)", ko: "이탈리아 여권 / 신분증 (35×45)",
+                        fr: "Italie Passeport / CNI (35×45)", de: "Italien Reisepass / Ausweis", it: "Italia Passaporto / CIE (35×45)")
+        case "nz-passport":
+            return Loc8(zh: "新西兰 护照 (35×45)", zhTW: "紐西蘭 護照 (35×45)", en: "New Zealand Passport (35×45)",
+                        ja: "ニュージーランド パスポート", ko: "뉴질랜드 여권 (35×45)",
+                        fr: "Nouvelle-Zélande Passeport", de: "Neuseeland Reisepass", it: "Nuova Zelanda Passaporto")
+        case "my-passport":
+            return Loc8(zh: "马来西亚 护照 (35×50)", zhTW: "馬來西亞 護照 (35×50)", en: "Malaysia Passport (35×50)",
+                        ja: "マレーシア パスポート (35×50)", ko: "말레이시아 여권 (35×50)",
+                        fr: "Malaisie Passeport (35×50)", de: "Malaysia Reisepass (35×50)", it: "Malesia Passaporto (35×50)")
         default:
             return nil
         }

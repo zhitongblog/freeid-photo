@@ -1,0 +1,22 @@
+{
+  "id": "my-passport",
+  "country": "MY",
+  "docType": "passport",
+  "displayName": { "en": "Malaysia Passport", "zh": "马来西亚护照" },
+  "outputSize": { "widthMM": 35, "heightMM": 50 },
+  "dpi": 300,
+  "headHeight": { "min": 25, "max": 30 },
+  "eyeLineFromBottom": { "min": 28, "max": 35 },
+  "background": {
+    "name": { "en": "White", "zh": "白色" },
+    "hex": "#FFFFFF",
+    "toleranceDeltaE": 12,
+    "minUniformity": 0.88
+  },
+  "digitalEditPolicy": "allowed",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "forbidden",
+  "fileSpec": null,
+  "officialSourceURL": "https://www.imi.gov.my/index.php/en/main-services/passport/malaysian-international-passport/",
+  "lastVerified": "2026-11-28"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "nz-passport",
+  "country": "NZ",
+  "docType": "passport",
+  "displayName": { "en": "New Zealand Passport", "zh": "新西兰护照" },
+  "outputSize": { "widthMM": 35, "heightMM": 45 },
+  "dpi": 300,
+  "headHeight": { "min": 31, "max": 36 },
+  "eyeLineFromBottom": { "min": 27, "max": 33 },
+  "background": {
+    "name": { "en": "Off-white", "zh": "浅灰白" },
+    "hex": "#F2F2F2",
+    "toleranceDeltaE": 14,
+    "minUniformity": 0.88
+  },
+  "digitalEditPolicy": "strict",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "allowedNoGlare",
+  "fileSpec": null,
+  "officialSourceURL": "https://www.passports.govt.nz/passport-photos/passport-photo-requirements/",
+  "lastVerified": "2026-11-28"
+}

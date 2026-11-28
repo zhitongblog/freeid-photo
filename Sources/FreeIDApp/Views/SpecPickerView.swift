@@ -7,14 +7,32 @@ struct SpecPickerView: View {
     @Bindable var model: CaptureViewModel
     @Binding var isPresented: Bool
 
+    enum CustomUnit: String, CaseIterable { case mm, px }
+
     @State private var query = ""
+    @State private var customUnit: CustomUnit = .mm
     @State private var customWidthMM = "25"
     @State private var customHeightMM = "35"
+    @State private var customWidthPX = "295"
+    @State private var customHeightPX = "413"
     @State private var customMaxKB = ""
 
     var body: some View {
         NavigationStack {
             List {
+                if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !model.recentSpecs.isEmpty {
+                    Section(S.recentSpecs.t) {
+                        ForEach(model.recentSpecs) { spec in
+                            Button {
+                                model.selectedSpec = spec
+                                isPresented = false
+                            } label: {
+                                row(spec)
+                            }
+                        }
+                    }
+                }
+
                 ForEach(filteredGroups, id: \.country) { group in
                     Section(SpecText.country(group.country).t) {
                         ForEach(group.specs) { spec in
@@ -30,18 +48,39 @@ struct SpecPickerView: View {
 
                 Section(S.customSize.t) {
                     VStack(spacing: 10) {
+                        Picker("", selection: $customUnit) {
+                            Text(S.unitMM.t).tag(CustomUnit.mm)
+                            Text(S.unitPX.t).tag(CustomUnit.px)
+                        }
+                        .pickerStyle(.segmented)
+
                         HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(S.widthMM.t).font(.caption).foregroundStyle(.secondary)
-                                TextField("25", text: $customWidthMM)
-                                    .keyboardType(.decimalPad)
-                                    .textFieldStyle(.roundedBorder)
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(S.heightMM.t).font(.caption).foregroundStyle(.secondary)
-                                TextField("35", text: $customHeightMM)
-                                    .keyboardType(.decimalPad)
-                                    .textFieldStyle(.roundedBorder)
+                            if customUnit == .mm {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(S.widthMM.t).font(.caption).foregroundStyle(.secondary)
+                                    TextField("25", text: $customWidthMM)
+                                        .keyboardType(.decimalPad)
+                                        .textFieldStyle(.roundedBorder)
+                                }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(S.heightMM.t).font(.caption).foregroundStyle(.secondary)
+                                    TextField("35", text: $customHeightMM)
+                                        .keyboardType(.decimalPad)
+                                        .textFieldStyle(.roundedBorder)
+                                }
+                            } else {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(S.widthPX.t).font(.caption).foregroundStyle(.secondary)
+                                    TextField("295", text: $customWidthPX)
+                                        .keyboardType(.numberPad)
+                                        .textFieldStyle(.roundedBorder)
+                                }
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(S.heightPX.t).font(.caption).foregroundStyle(.secondary)
+                                    TextField("413", text: $customHeightPX)
+                                        .keyboardType(.numberPad)
+                                        .textFieldStyle(.roundedBorder)
+                                }
                             }
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(S.maxKBLabel.t).font(.caption).foregroundStyle(.secondary)
@@ -73,15 +112,27 @@ struct SpecPickerView: View {
     }
 
     private var isCustomValid: Bool {
-        guard let w = Double(customWidthMM), let h = Double(customHeightMM) else { return false }
-        return w >= 10 && w <= 120 && h >= 10 && h <= 160
+        switch customUnit {
+        case .mm:
+            guard let w = Double(customWidthMM), let h = Double(customHeightMM) else { return false }
+            return w >= 10 && w <= 120 && h >= 10 && h <= 160
+        case .px:
+            guard let w = Int(customWidthPX), let h = Int(customHeightPX) else { return false }
+            return w >= 100 && w <= 4000 && h >= 100 && h <= 4000
+        }
     }
 
     private func applyCustomSpec() {
-        guard let w = Double(customWidthMM), let h = Double(customHeightMM) else { return }
         let maxKB = Int(customMaxKB.trimmingCharacters(in: .whitespaces))
         let validMaxKB = (maxKB != nil && maxKB! >= 10) ? maxKB : nil
-        model.selectedSpec = PhotoSpec.custom(widthMM: w, heightMM: h, maxKB: validMaxKB)
+        switch customUnit {
+        case .mm:
+            guard let w = Double(customWidthMM), let h = Double(customHeightMM) else { return }
+            model.selectedSpec = PhotoSpec.custom(widthMM: w, heightMM: h, maxKB: validMaxKB)
+        case .px:
+            guard let w = Int(customWidthPX), let h = Int(customHeightPX) else { return }
+            model.selectedSpec = PhotoSpec.customPixels(widthPX: w, heightPX: h, maxKB: validMaxKB)
+        }
         isPresented = false
     }
 
