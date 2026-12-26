@@ -1,0 +1,22 @@
+{
+  "id": "nl-passport",
+  "country": "NL",
+  "docType": "passport",
+  "displayName": { "en": "Netherlands Passport / ID", "zh": "荷兰护照 / 身份证" },
+  "outputSize": { "widthMM": 35, "heightMM": 45 },
+  "dpi": 300,
+  "headHeight": { "min": 26, "max": 30 },
+  "eyeLineFromBottom": { "min": 26, "max": 32 },
+  "background": {
+    "name": { "en": "Light grey", "zh": "浅灰色" },
+    "hex": "#E6E6E6",
+    "toleranceDeltaE": 15,
+    "minUniformity": 0.88
+  },
+  "digitalEditPolicy": "strict",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "allowedNoGlare",
+  "fileSpec": null,
+  "officialSourceURL": "https://www.government.nl/topics/identification-documents/requirements-for-photos",
+  "lastVerified": "2026-12-26"
+}

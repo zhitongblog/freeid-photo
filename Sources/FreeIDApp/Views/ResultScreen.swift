@@ -15,7 +15,10 @@ struct ResultScreen: View {
     @Environment(\.requestReview) private var requestReview
     @State private var saveState: SaveState = .idle
     @State private var showingPrintSheet = false
+    @State private var showingBatchExport = false
     @State private var showingSpecSwitcher = false
+    @State private var showingSupport = false
+    @State private var supporterStore = SupporterStore.shared
     @State private var checklistExpanded = false
     @State private var framingExpanded = false
 
@@ -85,6 +88,8 @@ struct ResultScreen: View {
                 }
             }
             .sheet(isPresented: $showingPrintSheet) { PrintSheetView(model: model) }
+            .sheet(isPresented: $showingBatchExport) { BatchExportSheet(model: model) }
+            .sheet(isPresented: $showingSupport) { SupportView() }
             .sheet(isPresented: $showingSpecSwitcher) {
                 SpecPickerView(model: model, isPresented: $showingSpecSwitcher)
             }
@@ -137,6 +142,16 @@ struct ResultScreen: View {
         }
         .buttonStyle(.plain)
 
+        if !spec.lastVerified.isEmpty {
+            Text(String(format: S.specLastVerified.t, spec.lastVerified))
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+
+        if spec.digitalEditPolicy == .strict {
+            strictTrustBadge
+        }
+
         if !model.importIssues.isEmpty { issuesCard }
 
         if model.canChooseBackground {
@@ -150,6 +165,8 @@ struct ResultScreen: View {
                 .font(.caption).foregroundStyle(.orange)
                 .multilineTextAlignment(.center).padding(.horizontal)
         }
+
+        kbTargetCard
 
         if model.canRetouchPortrait {
             adjustmentsCard
@@ -219,6 +236,71 @@ struct ResultScreen: View {
             Label(S.adjustFraming.t, systemImage: "crop")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
+    }
+
+    private var strictTrustBadge: some View {
+        VStack(spacing: 4) {
+            Label(S.strictZeroAIEditsBadge.t, systemImage: "checkmark.shield.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.green)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(.green.opacity(0.12), in: Capsule())
+            Text(S.strictZeroAIEditsNote.t)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+        }
+    }
+
+    private var kbTargetCard: some View {
+        let presets: [Int?] = [nil, 40, 100, 200]
+        let currentKB: Int? = imageData.flatMap { $0.count > 0 ? max(1, ($0.count + 512) / 1024) : nil }
+
+        return VStack(spacing: 8) {
+            HStack {
+                Label(S.kbTargetLabel.t, systemImage: "doc.zipper")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
+                Spacer()
+                if let currentKB {
+                    Text(String(format: S.kbTargetCurrent.t, currentKB))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+            HStack(spacing: 8) {
+                ForEach(presets, id: \.self) { preset in
+                    let isSelected = model.maxKBOverride == preset
+                    Button {
+                        model.maxKBOverride = preset
+                        if saveState == .saved { saveState = .idle }
+                        model.reexportCurrent()
+                    } label: {
+                        Text(preset.map { "\($0) KB" } ?? S.kbTargetAuto.t)
+                            .font(.caption2.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(
+                                isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10),
+                                in: RoundedRectangle(cornerRadius: 8)
+                            )
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -341,21 +423,58 @@ struct ResultScreen: View {
             }
             .padding(.horizontal)
 
-            Button { showingPrintSheet = true } label: {
-                Label(S.printSheet.t, systemImage: "printer")
-                    .frame(maxWidth: .infinity)
+            HStack(spacing: 12) {
+                Button { showingPrintSheet = true } label: {
+                    Label(S.printSheet.t, systemImage: "printer")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(imageData == nil)
+
+                Button { showingBatchExport = true } label: {
+                    Label(S.batchExportTitle.t, systemImage: "square.stack.3d.up")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(imageData == nil)
             }
-            .buttonStyle(.bordered)
-            .disabled(imageData == nil)
             .padding(.horizontal)
 
-            Link(destination: Brand.url) {
-                HStack(spacing: 0) {
-                    Text(Brand.creditPrefix.t)
-                    BrandWordmark(size: 13)
-                    Text(Brand.creditSuffix.t)
+            if let report = model.resultReport {
+                let langCode = (BrandLang.current == .zh || BrandLang.current == .zhTW) ? "zh" : "en"
+                let summary = ComplianceSummary.buildText(
+                    spec: spec,
+                    report: report,
+                    byteCount: imageData?.count ?? 0,
+                    languageCode: langCode
+                )
+                ShareLink(item: summary) {
+                    Label(S.complianceReportShare.t, systemImage: "doc.text.magnifyingglass")
+                        .frame(maxWidth: .infinity)
                 }
-                .font(.caption2).foregroundStyle(.secondary)
+                .buttonStyle(.bordered)
+                .padding(.horizontal)
+            }
+
+            HStack(spacing: 10) {
+                Link(destination: Brand.url) {
+                    HStack(spacing: 0) {
+                        Text(Brand.creditPrefix.t)
+                        BrandWordmark(size: 13)
+                        Text(Brand.creditSuffix.t)
+                    }
+                    .font(.caption2).foregroundStyle(.secondary)
+                }
+                Text("·")
+                    .font(.caption2).foregroundStyle(.tertiary)
+                Button {
+                    showingSupport = true
+                } label: {
+                    Text(supporterStore.isSupporter ? "✨ \(S.supportBadgeName.t)" : S.resultSupportLink.t)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(supporterStore.isSupporter ? Color.accentColor : Color.secondary)
+                }
+                .buttonStyle(.plain)
             }
             .padding(.top, 4)
             .padding(.bottom, 8)

@@ -78,6 +78,8 @@ struct BrandWordmark: View {
 /// language (the same 8 languages the site supports), and drives traffic to the site.
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var supporterStore = SupporterStore.shared
+    @State private var showingSupport = false
 
     var body: some View {
         NavigationStack {
@@ -92,6 +94,17 @@ struct AboutView: View {
                         VStack(spacing: 16) {
                             Spacer(minLength: 16)
                             BrandWordmark(size: 56, base: .white)
+                            if supporterStore.isSupporter {
+                                HStack(spacing: 6) {
+                                    Text("✨")
+                                    Text(S.supportBadgeName.t)
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(Brand.gradient, in: Capsule())
+                            }
                             Text(Brand.slogan.t)
                                 .font(.title2.weight(.bold)).foregroundStyle(Brand.gradient)
                                 .multilineTextAlignment(.center).padding(.horizontal, 24)
@@ -106,6 +119,39 @@ struct AboutView: View {
                                 .multilineTextAlignment(.center)
                                 .padding(.horizontal, 32).padding(.top, 8)
                             Spacer(minLength: 16)
+
+                            Button {
+                                showingSupport = true
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Text(supporterStore.isSupporter ? "✨" : "☕")
+                                        .font(.title3)
+                                        .frame(width: 38, height: 38)
+                                        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(supporterStore.isSupporter ? S.supportBadgeName.t : S.supportTitle.t)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                        Text(S.supportEntrySubtitle.t)
+                                            .font(.caption)
+                                            .foregroundStyle(.white.opacity(0.72))
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.white.opacity(0.6))
+                                }
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14)
+                                        .stroke(Color.white.opacity(supporterStore.isSupporter ? 0.35 : 0.16), lineWidth: 1)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal)
 
                             Link(destination: Brand.url) {
                                 Label(Brand.visit.t, systemImage: "safari.fill")
@@ -133,6 +179,9 @@ struct AboutView: View {
                 }
             }
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .sheet(isPresented: $showingSupport) {
+                SupportView()
+            }
         }
     }
 }

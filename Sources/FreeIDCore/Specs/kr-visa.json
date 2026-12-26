@@ -1,0 +1,22 @@
+{
+  "id": "kr-visa",
+  "country": "KR",
+  "docType": "visa",
+  "displayName": { "en": "South Korea Visa", "zh": "韩国签证" },
+  "outputSize": { "widthMM": 35, "heightMM": 45 },
+  "dpi": 300,
+  "headHeight": { "min": 32, "max": 36 },
+  "eyeLineFromBottom": { "min": 27, "max": 33 },
+  "background": {
+    "name": { "en": "Plain white", "zh": "纯白色" },
+    "hex": "#FFFFFF",
+    "toleranceDeltaE": 12,
+    "minUniformity": 0.9
+  },
+  "digitalEditPolicy": "strict",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "allowedNoGlare",
+  "fileSpec": null,
+  "officialSourceURL": "https://www.visa.go.kr/",
+  "lastVerified": "2026-12-26"
+}

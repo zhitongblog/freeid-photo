@@ -34,11 +34,16 @@ struct PrintSheetView: View {
     @Environment(\.requestReview) private var requestReview
 
     @State private var paper: ExportPipeline.PrintPaper = .fourBySix
+    @State private var cutStyle: ExportPipeline.CutGuideStyle = .solid
+    @State private var gapMM: Double = 2
+    @State private var includeMemo = false
     @State private var sheetData: Data?
     @State private var pdfData: Data?
     @State private var isRendering = false
     @State private var saveState: ResultScreen.SaveState = .idle
     @State private var failed = false
+
+    private static let gapOptions: [Double] = [0, 2, 4]
 
     var body: some View {
         NavigationStack {
@@ -53,6 +58,8 @@ struct PrintSheetView: View {
                         }
                         .pickerStyle(.segmented)
                         .padding(.horizontal)
+
+                        printOptionsCard
 
                         Text(S.printSheetNote.t)
                             .font(.caption).foregroundStyle(.secondary)
@@ -126,6 +133,46 @@ struct PrintSheetView: View {
         }
         .onAppear { render() }
         .onChange(of: paper) { _, _ in render() }
+        .onChange(of: cutStyle) { _, _ in render() }
+        .onChange(of: gapMM) { _, _ in render() }
+        .onChange(of: includeMemo) { _, _ in render() }
+    }
+
+    private var printOptionsCard: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Text(S.printCutStyleLabel.t)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 72, alignment: .leading)
+                Picker(S.printCutStyleLabel.t, selection: $cutStyle) {
+                    Text(S.printCutSolid.t).tag(ExportPipeline.CutGuideStyle.solid)
+                    Text(S.printCutDashed.t).tag(ExportPipeline.CutGuideStyle.dashed)
+                    Text(S.printCutNone.t).tag(ExportPipeline.CutGuideStyle.none)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            HStack(spacing: 10) {
+                Text(S.printGapLabel.t)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 72, alignment: .leading)
+                Picker(S.printGapLabel.t, selection: $gapMM) {
+                    ForEach(Self.gapOptions, id: \.self) { g in
+                        Text("\(Int(g)) mm").tag(g)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Toggle(S.printMemoToggle.t, isOn: $includeMemo)
+                .font(.caption.weight(.medium))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal)
     }
 
     /// "4×6″ · 6 copies" — the copy count is the number people actually choose on.
@@ -137,7 +184,8 @@ struct PrintSheetView: View {
         case .fiveBySeven: name = "5×7″"
         case .a4:          name = "A4"
         }
-        return name + " · " + String(format: S.copiesFormat.t, model.copies(on: p))
+        let count = ExportPipeline().copiesPerSheet(spec: model.selectedSpec, paper: p, gapMM: gapMM)
+        return name + " · " + String(format: S.copiesFormat.t, count)
     }
 
     private func render() {
@@ -147,18 +195,51 @@ struct PrintSheetView: View {
         sheetData = nil
         pdfData = nil
         let targetPaper = paper
-        model.makePrintSheet(paper: targetPaper) { data in
-            Task { @MainActor in
-                guard paper == targetPaper else { return }
-                isRendering = false
-                sheetData = data
-                failed = (data == nil)
-            }
+        let targetCutStyle = cutStyle
+        let targetGap = gapMM
+        let targetMemo: String? = includeMemo
+            ? "FreeID · \(SpecText.name(model.selectedSpec)) · \(model.selectedSpec.pixelWidth)×\(model.selectedSpec.pixelHeight)px"
+            : nil
+        let spec = model.selectedSpec
+        guard let sourceData = model.exportedData else {
+            isRendering = false
+            failed = true
+            return
         }
-        model.makePrintSheetPDF(paper: targetPaper) { data in
-            Task { @MainActor in
-                guard paper == targetPaper else { return }
-                pdfData = data
+        Task.detached(priority: .userInitiated) {
+            let pipeline = ExportPipeline()
+            #if canImport(UIKit)
+            let cg = UIImage(data: sourceData)?.cgImage
+            #else
+            let cg: CGImage? = nil
+            #endif
+            guard let cg else {
+                await MainActor.run {
+                    guard paper == targetPaper, cutStyle == targetCutStyle, gapMM == targetGap else { return }
+                    isRendering = false
+                    failed = true
+                }
+                return
+            }
+            let renderedJPEG: Data? = {
+                guard let result = pipeline.printSheet(
+                    photo: cg, spec: spec, paper: targetPaper,
+                    gapMM: targetGap, cutStyle: targetCutStyle, memoText: targetMemo
+                ) else { return nil }
+                return try? pipeline.jpegData(result.image, quality: 0.95, dpi: spec.dpi)
+            }()
+            let renderedPDF = pipeline.printSheetPDF(
+                photo: cg, spec: spec, paper: targetPaper,
+                gapMM: targetGap, cutStyle: targetCutStyle, memoText: targetMemo
+            )
+            await MainActor.run {
+                guard paper == targetPaper, cutStyle == targetCutStyle,
+                      gapMM == targetGap,
+                      (includeMemo ? targetMemo != nil : targetMemo == nil) else { return }
+                isRendering = false
+                sheetData = renderedJPEG
+                pdfData = renderedPDF
+                failed = (renderedJPEG == nil)
             }
         }
     }

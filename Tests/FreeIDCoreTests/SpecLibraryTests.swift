@@ -5,8 +5,8 @@ final class SpecLibraryTests: XCTestCase {
 
     func testLibraryLoadsBundledSpecs() throws {
         let lib = try SpecLibrary.bundled()
-        XCTAssertGreaterThanOrEqual(lib.specs.count, 30, "expected the expanded 30-spec set")
-        XCTAssertGreaterThanOrEqual(lib.countries.count, 17, "expected 17 countries/regions")
+        XCTAssertGreaterThanOrEqual(lib.specs.count, 36, "expected the expanded 36-spec set")
+        XCTAssertGreaterThanOrEqual(lib.countries.count, 20, "expected 20 countries/regions")
         XCTAssertNotNil(lib.spec(id: "us-passport"))
         XCTAssertNotNil(lib.spec(id: "cn-1inch"))
         XCTAssertNotNil(lib.spec(id: "ca-passport"))
@@ -14,6 +14,7 @@ final class SpecLibraryTests: XCTestCase {
         XCTAssertNotNil(lib.spec(id: "cn-driver"))
         XCTAssertNotNil(lib.spec(id: "cn-social"))
         XCTAssertNotNil(lib.spec(id: "cn-exam"))
+        XCTAssertNotNil(lib.spec(id: "cn-cet"))
         XCTAssertNotNil(lib.spec(id: "cn-hkmo"))
         XCTAssertNotNil(lib.spec(id: "hk-passport"))
         XCTAssertNotNil(lib.spec(id: "tw-passport"))
@@ -22,11 +23,23 @@ final class SpecLibraryTests: XCTestCase {
         XCTAssertNotNil(lib.spec(id: "de-passport"))
         XCTAssertNotNil(lib.spec(id: "fr-passport"))
         XCTAssertNotNil(lib.spec(id: "it-passport"))
+        XCTAssertNotNil(lib.spec(id: "es-passport"))
+        XCTAssertNotNil(lib.spec(id: "nl-passport"))
+        XCTAssertNotNil(lib.spec(id: "th-visa"))
+        XCTAssertNotNil(lib.spec(id: "kr-visa"))
+        XCTAssertNotNil(lib.spec(id: "sg-visa"))
         XCTAssertNotNil(lib.spec(id: "nz-passport"))
         XCTAssertNotNil(lib.spec(id: "my-passport"))
         let grad = try XCTUnwrap(lib.spec(id: "cn-grad"))
         XCTAssertEqual(grad.pixelWidth, 480)
         XCTAssertEqual(grad.pixelHeight, 640)
+        let sgVisa = try XCTUnwrap(lib.spec(id: "sg-visa"))
+        XCTAssertEqual(sgVisa.fileSpec?.pixelWidth, 400)
+        XCTAssertEqual(sgVisa.fileSpec?.pixelHeight, 514)
+        let es = try XCTUnwrap(lib.spec(id: "es-passport"))
+        XCTAssertEqual(es.digitalEditPolicy, .strict)
+        let nl = try XCTUnwrap(lib.spec(id: "nl-passport"))
+        XCTAssertEqual(nl.digitalEditPolicy, .strict)
     }
 
     func testSpecIDsAreUnique() throws {

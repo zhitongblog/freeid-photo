@@ -1,0 +1,22 @@
+{
+  "id": "cn-cet",
+  "country": "CN",
+  "docType": "general",
+  "displayName": { "en": "China CET-4/6 Exam", "zh": "大学英语四六级报名照" },
+  "outputSize": { "widthMM": 25, "heightMM": 35 },
+  "dpi": 300,
+  "headHeight": { "min": 19, "max": 25 },
+  "eyeLineFromBottom": { "min": 17, "max": 24 },
+  "background": {
+    "name": { "en": "Blue", "zh": "浅蓝色" },
+    "hex": "#438EDB",
+    "toleranceDeltaE": 14,
+    "minUniformity": 0.85
+  },
+  "digitalEditPolicy": "allowed",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "allowedNoGlare",
+  "fileSpec": { "pixelWidth": 295, "pixelHeight": 413, "minKB": 20, "maxKB": 100, "format": "jpeg" },
+  "officialSourceURL": "https://cet.neea.edu.cn/",
+  "lastVerified": "2026-12-26"
+}

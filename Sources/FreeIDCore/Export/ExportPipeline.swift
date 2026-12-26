@@ -2,6 +2,7 @@
 import Foundation
 import CoreImage
 import CoreGraphics
+import CoreText
 import Vision
 import ImageIO
 import UniformTypeIdentifiers
@@ -336,10 +337,20 @@ public struct ExportPipeline: Sendable {
         }
     }
 
+    /// Cut-guide line style drawn around each photo cell on a print sheet.
+    public enum CutGuideStyle: String, CaseIterable, Identifiable, Sendable {
+        case solid
+        case dashed
+        case none
+
+        public var id: String { rawValue }
+    }
+
     /// Generate a print-ready single-page PDF sized in exact physical points (72 pt/in) so
     /// home printers, AirPrint, and convenience-store kiosks print at true 1:1 dimensions.
     public func printSheetPDF(
-        photo: CGImage, spec: PhotoSpec, paper: PrintPaper, marginMM: Double = 3
+        photo: CGImage, spec: PhotoSpec, paper: PrintPaper,
+        gapMM: Double = 2.0, cutStyle: CutGuideStyle = .solid, memoText: String? = nil
     ) -> Data? {
         let size = paper.sizeMM
         let ptPerMM = 72.0 / 25.4
@@ -353,23 +364,40 @@ public struct ExportPipeline: Sendable {
             return nil
         }
 
+        let clampedGapMM = min(8.0, max(0.0, gapMM))
         let cellW = spec.outputSize.widthMM * ptPerMM
         let cellH = spec.outputSize.heightMM * ptPerMM
-        let gap = marginMM * ptPerMM
+        let gap = clampedGapMM * ptPerMM
         let cols = max(1, Int(((pageW + gap) / (cellW + gap)).rounded(.down)))
         let rows = max(1, Int(((pageH + gap) / (cellH + gap)).rounded(.down)))
+
+        let trimmedMemo = memoText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasMemo = !(trimmedMemo?.isEmpty ?? true)
+        let memoFontSize: CGFloat = 6.5
+        let memoReserve: Double = hasMemo ? 12.0 : 0.0
 
         let usedW = Double(cols) * cellW + Double(cols - 1) * gap
         let usedH = Double(rows) * cellH + Double(rows - 1) * gap
         let originX = max(0, (pageW - usedW) / 2)
-        let originY = max(0, (pageH - usedH) / 2)
+        var originY = max(0, (pageH - usedH) / 2)
+        if hasMemo && originY < memoReserve && (pageH - usedH) >= memoReserve {
+            originY = memoReserve + (pageH - usedH - memoReserve) / 2
+        }
 
         ctx.beginPDFPage(nil)
         ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
         ctx.fill(mediaBox)
-        ctx.setStrokeColor(CGColor(red: 0.72, green: 0.72, blue: 0.72, alpha: 1))
-        ctx.setLineWidth(0.5)
         ctx.interpolationQuality = .high
+
+        if cutStyle != .none {
+            ctx.setStrokeColor(CGColor(red: 0.72, green: 0.72, blue: 0.72, alpha: 1))
+            ctx.setLineWidth(0.5)
+            if cutStyle == .dashed {
+                ctx.setLineDash(phase: 0, lengths: [3.0, 2.5])
+            } else {
+                ctx.setLineDash(phase: 0, lengths: [])
+            }
+        }
 
         for r in 0..<rows {
             for c in 0..<cols {
@@ -378,9 +406,17 @@ public struct ExportPipeline: Sendable {
                     y: originY + Double(r) * (cellH + gap),
                     width: cellW, height: cellH)
                 ctx.draw(photo, in: cell)
-                ctx.stroke(cell.insetBy(dx: -0.25, dy: -0.25))
+                if cutStyle != .none {
+                    ctx.stroke(cell.insetBy(dx: -0.25, dy: -0.25))
+                }
             }
         }
+
+        if let memo = trimmedMemo, !memo.isEmpty, originY >= 8.0 {
+            drawMemoLabel(
+                memo, in: ctx, pageWidth: pageW, bottomBandHeight: originY, fontSize: memoFontSize)
+        }
+
         ctx.endPDFPage()
         ctx.closePDF()
         return data as Data
@@ -389,23 +425,26 @@ public struct ExportPipeline: Sendable {
     /// Lay copies of `photo` onto `paper` at the spec's DPI, and report how many fit.
     /// Returns nil if the sheet can't be rendered.
     public func printSheet(
-        photo: CGImage, spec: PhotoSpec, paper: PrintPaper, marginMM: Double = 3
+        photo: CGImage, spec: PhotoSpec, paper: PrintPaper,
+        gapMM: Double = 2.0, cutStyle: CutGuideStyle = .solid, memoText: String? = nil
     ) -> (image: CGImage, copies: Int)? {
         let size = paper.sizeMM
         guard let sheet = printSheet(photo: photo, spec: spec,
                                      paperWidthMM: size.width, paperHeightMM: size.height,
-                                     marginMM: marginMM) else { return nil }
-        return (sheet, copiesPerSheet(spec: spec, paper: paper, marginMM: marginMM))
+                                     gapMM: gapMM, cutStyle: cutStyle, memoText: memoText)
+        else { return nil }
+        return (sheet, copiesPerSheet(spec: spec, paper: paper, gapMM: gapMM))
     }
 
     /// How many spec-sized photos fit on `paper`. Same tiling math as `printSheet`, kept
     /// pure so the UI can show the count before spending time rendering the sheet.
-    public func copiesPerSheet(spec: PhotoSpec, paper: PrintPaper, marginMM: Double = 3) -> Int {
+    public func copiesPerSheet(spec: PhotoSpec, paper: PrintPaper, gapMM: Double = 2.0) -> Int {
         let size = paper.sizeMM
         let pxPerMM = Double(spec.dpi) / 25.4
         let sheetW = Int((size.width * pxPerMM).rounded())
         let sheetH = Int((size.height * pxPerMM).rounded())
-        let gap = Int((marginMM * pxPerMM).rounded())
+        let clampedGapMM = min(8.0, max(0.0, gapMM))
+        let gap = Int((clampedGapMM * pxPerMM).rounded())
         let cols = max(1, (sheetW + gap) / (spec.pixelWidth + gap))
         let rows = max(1, (sheetH + gap) / (spec.pixelHeight + gap))
         return cols * rows
@@ -415,14 +454,17 @@ public struct ExportPipeline: Sendable {
     /// `paperWidthMM`/`paperHeightMM` default to a 6x4 inch print.
     public func printSheet(
         photo: CGImage, spec: PhotoSpec,
-        paperWidthMM: Double = 152.4, paperHeightMM: Double = 101.6, marginMM: Double = 3
+        paperWidthMM: Double = 152.4, paperHeightMM: Double = 101.6,
+        gapMM: Double = 2.0, cutStyle: CutGuideStyle = .solid, memoText: String? = nil
     ) -> CGImage? {
         let dpi = Double(spec.dpi)
         let pxPerMM = dpi / 25.4
+        let pxPerPt = dpi / 72.0
         let sheetW = Int((paperWidthMM * pxPerMM).rounded())
         let sheetH = Int((paperHeightMM * pxPerMM).rounded())
         let cellW = spec.pixelWidth, cellH = spec.pixelHeight
-        let gap = Int((marginMM * pxPerMM).rounded())
+        let clampedGapMM = min(8.0, max(0.0, gapMM))
+        let gap = Int((clampedGapMM * pxPerMM).rounded())
 
         let cs = CGColorSpaceCreateDeviceRGB()
         guard let ctx = CGContext(
@@ -435,15 +477,30 @@ public struct ExportPipeline: Sendable {
         let cols = max(1, (sheetW + gap) / (cellW + gap))
         let rows = max(1, (sheetH + gap) / (cellH + gap))
 
+        let trimmedMemo = memoText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasMemo = !(trimmedMemo?.isEmpty ?? true)
+        let memoFontSize = CGFloat(6.5 * pxPerPt)
+        let memoReserve = hasMemo ? Int((12.0 * pxPerPt).rounded()) : 0
+
         // Centre the block of photos. Laying it out from one corner piles all the leftover
         // paper onto the opposite two edges, which is harder to cut and reads as a mistake.
         let usedW = cols * cellW + (cols - 1) * gap
         let usedH = rows * cellH + (rows - 1) * gap
         let originX = max(0, (sheetW - usedW) / 2)
-        let originY = max(0, (sheetH - usedH) / 2)
+        var originY = max(0, (sheetH - usedH) / 2)
+        if hasMemo && originY < memoReserve && (sheetH - usedH) >= memoReserve {
+            originY = memoReserve + (sheetH - usedH - memoReserve) / 2
+        }
 
-        ctx.setStrokeColor(CGColor(red: 0.72, green: 0.72, blue: 0.72, alpha: 1))
-        ctx.setLineWidth(1)
+        if cutStyle != .none {
+            ctx.setStrokeColor(CGColor(red: 0.72, green: 0.72, blue: 0.72, alpha: 1))
+            ctx.setLineWidth(1)
+            if cutStyle == .dashed {
+                ctx.setLineDash(phase: 0, lengths: [3.0 * pxPerPt, 2.5 * pxPerPt])
+            } else {
+                ctx.setLineDash(phase: 0, lengths: [])
+            }
+        }
         for r in 0..<rows {
             for c in 0..<cols {
                 let cell = CGRect(x: originX + c * (cellW + gap), y: originY + r * (cellH + gap),
@@ -451,10 +508,42 @@ public struct ExportPipeline: Sendable {
                 ctx.draw(photo, in: cell)
                 // A hairline just outside each photo: a white-background ID photo on white
                 // paper has no visible edge, and you can't cut what you can't see.
-                ctx.stroke(cell.insetBy(dx: -0.5, dy: -0.5))
+                if cutStyle != .none {
+                    ctx.stroke(cell.insetBy(dx: -0.5, dy: -0.5))
+                }
             }
         }
+
+        if let memo = trimmedMemo, !memo.isEmpty, originY >= Int((8.0 * pxPerPt).rounded()) {
+            drawMemoLabel(
+                memo, in: ctx, pageWidth: Double(sheetW),
+                bottomBandHeight: Double(originY), fontSize: memoFontSize)
+        }
+
         return ctx.makeImage()
+    }
+
+    private func drawMemoLabel(
+        _ text: String, in ctx: CGContext,
+        pageWidth: Double, bottomBandHeight: Double, fontSize: CGFloat
+    ) {
+        let font = CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
+        let color = CGColor(red: 0.45, green: 0.45, blue: 0.45, alpha: 1.0)
+        let attrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+        ]
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs))
+        let bounds = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
+        let x = max(0, (pageWidth - Double(bounds.width)) / 2.0)
+        let centeredY = (bottomBandHeight - Double(bounds.height)) / 2.0
+        let bottomMarginY = min(centeredY, Double(fontSize) * 1.1)
+        let y = max(1.0, bottomMarginY) - Double(bounds.origin.y)
+        ctx.saveGState()
+        ctx.textMatrix = .identity
+        ctx.textPosition = CGPoint(x: x, y: y)
+        CTLineDraw(line, ctx)
+        ctx.restoreGState()
     }
 
     // MARK: - Encoding

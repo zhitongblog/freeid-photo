@@ -21,14 +21,14 @@ struct CameraScreen: View {
             HeadGuide(spec: model.selectedSpec, ready: model.isLiveCompliant && model.hasFace)
                 .ignoresSafeArea()
 
-            // Top bar: shoulder reminder + compact shutter mode toggle (manual / 3s / 5s / auto).
-            VStack {
-                HStack(spacing: 8) {
+            // Top bar: shoulder reminder + compact shutter mode toggle + assist mode pill.
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
                     Text(S.includeShoulders.t)
                         .font(.subheadline.weight(.medium)).foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 10).padding(.vertical, 7)
                         .background(.black.opacity(0.45), in: Capsule())
 
                     Button {
@@ -40,14 +40,66 @@ struct CameraScreen: View {
                         }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(model.shutterMode == .manual ? .white : .yellow)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 10).padding(.vertical, 7)
                         .background(.black.opacity(0.55), in: Capsule())
                     }
+
+                    Button {
+                        model.assistMode.toggle()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: model.assistMode ? "accessibility.fill" : "accessibility")
+                            Text(S.assistModeToggle.t)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(model.assistMode ? .black : .white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(model.assistMode ? Color.yellow : Color.black.opacity(0.55), in: Capsule())
+                    }
+                    .accessibilityLabel(S.assistModeToggle.t)
+                    .accessibilityAddTraits(model.assistMode ? .isSelected : [])
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
+
+                if model.selectedSpec.digitalEditPolicy == .strict {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.caption2)
+                        Text(S.strictZeroAIEditsBadge.t)
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.92))
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(.black.opacity(0.45), in: Capsule())
+                }
+
+                if !model.currentVisualAlerts.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(model.currentVisualAlerts) { alert in
+                            HStack(spacing: 4) {
+                                Image(systemName: alertIcon(for: alert))
+                                    .font(.caption2.weight(.bold))
+                                Text(alertText(for: alert))
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(Color.yellow.opacity(0.92), in: Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
                 Spacer()
             }
+            .animation(.easeInOut(duration: 0.2), value: model.currentVisualAlerts)
 
             if let remaining = model.countdownRemaining {
                 Text("\(remaining)")
@@ -60,9 +112,16 @@ struct CameraScreen: View {
 
             VStack(spacing: 0) {
                 Spacer()
-                CoachLine(hint: model.liveHint)
+                CoachLine(hint: model.liveHint, assistMode: model.assistMode)
                     .padding(.horizontal)
                     .padding(.bottom, 6)
+                if model.assistMode {
+                    Text(S.assistModeHint.t)
+                        .font(.caption.weight(.semibold)).foregroundStyle(.yellow)
+                        .padding(.horizontal, 12).padding(.vertical, 4)
+                        .background(.black.opacity(0.65), in: Capsule())
+                        .padding(.bottom, 6)
+                }
                 if model.usingBackCamera {
                     Text(S.backCameraHint.t)
                         .font(.caption).foregroundStyle(.white)
@@ -169,6 +228,24 @@ struct CameraScreen: View {
         case .timer3: return S.shutterTimer3.t
         case .timer5: return S.shutterTimer5.t
         case .auto:   return S.shutterAuto.t
+        }
+    }
+
+    private func alertIcon(for alert: CaptureViewModel.VisualAlert) -> String {
+        switch alert {
+        case .glare:    return "eyeglasses"
+        case .shadow:   return "circle.lefthalf.filled"
+        case .tilt:     return "rotate.right"
+        case .lighting: return "sun.max.trianglebadge.exclamationmark"
+        }
+    }
+
+    private func alertText(for alert: CaptureViewModel.VisualAlert) -> String {
+        switch alert {
+        case .glare:    return S.alertGlare.t
+        case .shadow:   return S.alertShadow.t
+        case .tilt:     return S.alertTilt.t
+        case .lighting: return S.alertLighting.t
         }
     }
 }
@@ -304,14 +381,26 @@ private struct Torso: Shape {
 /// gentle nudge otherwise — never a list, never a red wall.
 private struct CoachLine: View {
     let hint: CaptureViewModel.CaptureHint
+    var assistMode: Bool = false
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).foregroundStyle(color)
-            Text(text).font(.headline)
+        HStack(spacing: assistMode ? 10 : 8) {
+            Image(systemName: icon)
+                .font(assistMode ? .title2.weight(.bold) : .body)
+                .foregroundStyle(color)
+            Text(text)
+                .font(assistMode ? .title2.weight(.bold) : .headline)
+                .minimumScaleFactor(0.8)
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(.black.opacity(0.5), in: Capsule())
+        .foregroundStyle(assistMode && hint != .ready ? .yellow : .white)
+        .padding(.horizontal, assistMode ? 20 : 16)
+        .padding(.vertical, assistMode ? 13 : 10)
+        .background(.black.opacity(assistMode ? 0.82 : 0.5), in: Capsule())
+        .overlay {
+            if assistMode {
+                Capsule().stroke(hint == .ready ? Color.green : Color.yellow.opacity(0.85), lineWidth: 2)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: assistMode)
     }
 
     private var color: Color { hint == .ready ? .green : .white }

@@ -1,0 +1,22 @@
+{
+  "id": "es-passport",
+  "country": "ES",
+  "docType": "passport",
+  "displayName": { "en": "Spain Passport / DNI", "zh": "西班牙护照 / 身份证" },
+  "outputSize": { "widthMM": 26, "heightMM": 32 },
+  "dpi": 300,
+  "headHeight": { "min": 22, "max": 26 },
+  "eyeLineFromBottom": { "min": 18, "max": 23 },
+  "background": {
+    "name": { "en": "Plain white", "zh": "纯白色" },
+    "hex": "#FFFFFF",
+    "toleranceDeltaE": 12,
+    "minUniformity": 0.9
+  },
+  "digitalEditPolicy": "strict",
+  "expression": { "neutral": true, "mouthClosed": true, "eyesOpen": true },
+  "glasses": "allowedNoGlare",
+  "fileSpec": null,
+  "officialSourceURL": "https://www.dnielectronico.es/PortalDNIe/PRF1_Cons02.action?pag=REF_090",
+  "lastVerified": "2026-12-26"
+}

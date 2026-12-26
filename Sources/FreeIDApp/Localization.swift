@@ -355,6 +355,299 @@ enum S {
     static let compliancePassCount = Loc8(zh: "%d/%d 项通过", zhTW: "%d/%d 項通過",
         en: "%d/%d passed", ja: "%d/%d 項目クリア", ko: "%d/%d 항목 통과",
         fr: "%d/%d conformes", de: "%d/%d bestanden", it: "%d/%d superati")
+
+    // Voluntary sponsorship / Supporter badge (matching SoloMD's tip jar system)
+    static let supportTitle = Loc8(
+        zh: "自愿赞助", zhTW: "自願贊助", en: "Voluntary Support",
+        ja: "任意のサポート", ko: "자발적 후원",
+        fr: "Soutien volontaire", de: "Freiwillige Unterstützung", it: "Supporto volontario")
+    static let supportEntrySubtitle = Loc8(
+        zh: "完全看你喜好 · 不赞助也不影响任何功能", zhTW: "完全看你喜好 · 不贊助也不影響任何功能",
+        en: "100% optional — zero impact on features",
+        ja: "完全に任意です · 機能への影響は一切ありません",
+        ko: "100% 선택 사항 · 기능에 전혀 영향 없음",
+        fr: "100 % facultatif — aucun impact sur les fonctions",
+        de: "100 % freiwillig — kein Einfluss auf Funktionen",
+        it: "100% facoltativo — nessun impatto sulle funzioni")
+    static let supportBadgeName = Loc8(
+        zh: "支持者", zhTW: "支持者", en: "Supporter",
+        ja: "サポーター", ko: "서포터",
+        fr: "Supporter", de: "Unterstützer", it: "Supporter")
+    static let supportBadgePending = Loc8(
+        zh: "支持者徽章（待点亮）", zhTW: "支持者徽章（待點亮）", en: "Supporter Badge",
+        ja: "サポーターバッジ", ko: "서포터 배지",
+        fr: "Badge Supporter", de: "Unterstützer-Abzeichen", it: "Badge Supporter")
+    static let supportVoluntaryBody = Loc8(
+        zh: "FreeID Photo 的所有功能均完整可用，无广告、无水印、无付费墙。是否赞助完全取决于你的个人喜好，不赞助也完全不影响任何功能。任意一档都只是表达喜欢的一次性支持，并点亮相同的「✨ 支持者」徽章。",
+        zhTW: "FreeID Photo 的所有功能均完整可用，無廣告、無浮水印、無付費牆。是否贊助完全取決於你的個人喜好，不贊助也完全不影響任何功能。任意一檔都只是表達喜歡的一次性支持，並點亮相同的「✨ 支持者」徽章。",
+        en: "Every feature in FreeID Photo is fully available — no ads, no watermarks, no paywall. Sponsoring is completely optional and purely up to your preference; skipping it changes nothing. Any tier is a one-time thank-you tip that unlocks the exact same “✨ Supporter” badge.",
+        ja: "FreeID Photo のすべての機能は広告なし・透かしなし・課金壁なしでそのまま使えます。サポートは完全に任意で、お好みに合わせてお選びいただけます。サポートしなくても機能への影響はありません。どのプランも同じ「✨ サポーター」バッジが解放される買い切りの応援です。",
+        ko: "FreeID Photo의 모든 기능은 광고·워터마크·결제 장벽 없이 그대로 사용할 수 있습니다. 후원은 완전히 자발적이며 전적으로 취향에 따라 결정하시면 됩니다. 후원하지 않아도 기능에는 전혀 영향이 없으며, 어떤 단계를 선택하든 동일한 “✨ 서포터” 배지가 열립니다.",
+        fr: "Toutes les fonctions de FreeID Photo sont accessibles sans pub, sans filigrane et sans paywall. Le soutien est entièrement facultatif et selon votre préférence : ne rien donner ne change rien. Chaque palier est un don unique qui débloque exactement le même badge « ✨ Supporter ».",
+        de: "Alle Funktionen von FreeID Photo sind ohne Werbung, Wasserzeichen oder Paywall nutzbar. Eine Unterstützung ist komplett freiwillig — ganz nach deinem Belieben. Ohne Unterstützung ändert sich nichts. Jede Stufe ist ein einmaliges Trinkgeld für dasselbe „✨ Unterstützer“-Abzeichen.",
+        it: "Tutte le funzioni di FreeID Photo sono disponibili senza pubblicità, filigrane o paywall. Il supporto è completamente facoltativo e a tua discrezione: non supportare non cambia nulla. Ogni livello è una mancia una tantum che sblocca esattamente lo stesso badge «✨ Supporter».")
+    static let supportBadgeActiveBody = Loc8(
+        zh: "你已点亮专属「✨ 支持者」徽章，徽章会展示在「关于」与首页左上角。感谢你的自愿支持！",
+        zhTW: "你已點亮專屬「✨ 支持者」徽章，徽章會展示在「關於」與首頁左上角。感謝你的自願支持！",
+        en: "Your “✨ Supporter” badge is active and shown in About and the top bar. Thank you for your optional support!",
+        ja: "「✨ サポーター」バッジが有効になり、アプリ情報と上部バーに表示されます。ご支援ありがとうございます！",
+        ko: "“✨ 서포터” 배지가 활성화되어 소개 화면과 상단 바에 표시됩니다. 따뜻한 후원 감사합니다!",
+        fr: "Votre badge « ✨ Supporter » est actif et affiché dans À propos et la barre supérieure. Merci pour votre soutien !",
+        de: "Dein „✨ Unterstützer“-Abzeichen ist aktiv und wird unter Info und in der oberen Leiste angezeigt. Vielen Dank!",
+        it: "Il tuo badge «✨ Supporter» è attivo e visibile in Info e nella barra superiore. Grazie per il supporto!")
+    static let tipCoffeeTitle = Loc8(
+        zh: "请喝杯咖啡", zhTW: "請喝杯咖啡", en: "Buy a Coffee",
+        ja: "コーヒーを1杯", ko: "커피 한 잔",
+        fr: "Offrir un café", de: "Einen Kaffee spendieren", it: "Offri un caffè")
+    static let tipCoffeeDesc = Loc8(
+        zh: "完全随心，请开发者喝杯热咖啡，点亮「支持者」徽章。",
+        zhTW: "完全隨心，請開發者喝杯熱咖啡，點亮「支持者」徽章。",
+        en: "Purely optional — buy a coffee and light up the Supporter badge.",
+        ja: "お気持ちでどうぞ。サポーターバッジが点灯します。",
+        ko: "가벼운 마음으로 커피 한 잔을 선물하고 서포터 배지를 켜보세요.",
+        fr: "Complètement libre — offrez un café et activez le badge Supporter.",
+        de: "Ganz freiwillig — spendiere einen Kaffee für das Unterstützer-Abzeichen.",
+        it: "Completamente libero — offri un caffè e attiva il badge Supporter.")
+    static let tipMealTitle = Loc8(
+        zh: "请吃顿工作餐", zhTW: "請吃頓工作餐", en: "Buy a Lunch",
+        ja: "ランチを1食", ko: "점심 한 끼",
+        fr: "Offrir un déjeuner", de: "Ein Mittagessen spendieren", it: "Offri un pranzo")
+    static let tipMealDesc = Loc8(
+        zh: "支持持续打磨证件照规格与体验，点亮同一款「支持者」徽章。",
+        zhTW: "支持持續打磨證件照規格與體驗，點亮同一款「支持者」徽章。",
+        en: "Helps keep polishing specs and UX. Unlocks the same Supporter badge.",
+        ja: "規格と使い勝手の改善を応援。同じサポーターバッジが点灯します。",
+        ko: "규격과 사용성 개선을 응원해 주세요. 동일한 서포터 배지가 열립니다.",
+        fr: "Soutient l'amélioration continue. Même badge Supporter.",
+        de: "Hilft bei der Weiterentwicklung. Dasselbe Unterstützer-Abzeichen.",
+        it: "Aiuta a migliorare formati ed esperienza. Stesso badge Supporter.")
+    static let tipFeastTitle = Loc8(
+        zh: "强力支持", zhTW: "強力支持", en: "Generous Support",
+        ja: "しっかり応援", ko: "든든한 후원",
+        fr: "Soutien généreux", de: "Großzügige Unterstützung", it: "Supporto generoso")
+    static let tipFeastDesc = Loc8(
+        zh: "如果你特别喜欢这个小工具，欢迎随心支持，同样点亮「支持者」徽章。",
+        zhTW: "如果你特別喜歡這個小工具，歡迎隨心支持，同樣點亮「支持者」徽章。",
+        en: "If you really love this app — same Supporter badge, extra encouragement.",
+        ja: "気に入っていただけた方向けの応援。同じサポーターバッジが点灯します。",
+        ko: "이 앱이 특히 마음에 드셨다면 응원을 보내주세요. 동일한 서포터 배지가 열립니다.",
+        fr: "Si vous adorez l'app — même badge Supporter, un grand merci.",
+        de: "Wenn dir die App besonders gefällt — dasselbe Unterstützer-Abzeichen.",
+        it: "Se ami particolarmente l'app — stesso badge Supporter, grazie mille.")
+    static let supportTierBadgeTag = Loc8(
+        zh: "支持者徽章", zhTW: "支持者徽章", en: "Supporter Badge",
+        ja: "サポーターバッジ", ko: "서포터 배지",
+        fr: "Badge Supporter", de: "Unterstützer", it: "Badge Supporter")
+    static let supportTierOwned = Loc8(
+        zh: "已支持", zhTW: "已支持", en: "Supported",
+        ja: "支援済み", ko: "후원함",
+        fr: "Soutenu", de: "Unterstützt", it: "Supportato")
+    static let supportFootnote = Loc8(
+        zh: "一次性自愿赞助（非自动续费订阅）· 三档徽章相同 · 不赞助不影响任何功能",
+        zhTW: "一次性自願贊助（非自動續費訂閱）· 三檔徽章相同 · 不贊助不影響任何功能",
+        en: "One-time optional tip (no subscription) · Same badge for all tiers · Nothing is locked",
+        ja: "買い切りの任意サポート（自動更新なし）· 全プラン同じバッジ · 機能制限なし",
+        ko: "1회성 자발적 후원(구독 아님) · 모든 단계 배지 동일 · 기능 제한 없음",
+        fr: "Don unique facultatif (sans abonnement) · Même badge · Aucune fonction bloquée",
+        de: "Einmalige freiwillige Gabe (kein Abo) · Gleiches Abzeichen · Nichts gesperrt",
+        it: "Contributo unico facoltativo (nessun abbonamento) · Stesso badge · Nessun blocco")
+    static let supportRestore = Loc8(
+        zh: "恢复徽章", zhTW: "恢復徽章", en: "Restore",
+        ja: "復元", ko: "복원",
+        fr: "Restaurer", de: "Wiederherstellen", it: "Ripristina")
+    static let supportRestoring = Loc8(
+        zh: "恢复中…", zhTW: "恢復中…", en: "Restoring…",
+        ja: "復元中…", ko: "복원 중…",
+        fr: "Restauration…", de: "Wiederherstellen…", it: "Ripristino…")
+    static let supportThanks = Loc8(
+        zh: "🎉 感谢你的心意！已为你点亮「✨ 支持者」徽章。",
+        zhTW: "🎉 感謝你的心意！已為你點亮「✨ 支持者」徽章。",
+        en: "🎉 Thank you! Your “✨ Supporter” badge is now active.",
+        ja: "🎉 ありがとうございます！「✨ サポーター」バッジが点灯しました。",
+        ko: "🎉 감사합니다! “✨ 서포터” 배지가 활성화되었습니다.",
+        fr: "🎉 Merci ! Votre badge « ✨ Supporter » est maintenant actif.",
+        de: "🎉 Danke! Dein „✨ Unterstützer“-Abzeichen ist jetzt aktiv.",
+        it: "🎉 Grazie! Il tuo badge «✨ Supporter» è ora attivo.")
+    static let supportRestored = Loc8(
+        zh: "✨ 已恢复「支持者」徽章！", zhTW: "✨ 已恢復「支持者」徽章！",
+        en: "✨ Restored your “Supporter” badge!",
+        ja: "✨ 「サポーター」バッジを復元しました！",
+        ko: "✨ “서포터” 배지를 복원했습니다!",
+        fr: "✨ Votre badge « Supporter » a été restauré !",
+        de: "✨ Dein „Unterstützer“-Abzeichen wurde wiederhergestellt!",
+        it: "✨ Badge «Supporter» ripristinato!")
+    static let supportNoHistory = Loc8(
+        zh: "未查询到历史赞助记录。", zhTW: "未查詢到歷史贊助記錄。",
+        en: "No previous supporter purchases found.",
+        ja: "過去のサポート履歴が見つかりませんでした。",
+        ko: "이전 후원 기록을 찾지 못했습니다.",
+        fr: "Aucun soutien précédent trouvé.",
+        de: "Keine früheren Unterstützungen gefunden.",
+        it: "Nessun supporto precedente trovato.")
+    static let supportPending = Loc8(
+        zh: "支付正在处理中，完成后会自动点亮徽章。",
+        zhTW: "支付正在處理中，完成後會自動點亮徽章。",
+        en: "Payment is pending — your badge will activate once approved.",
+        ja: "決済を処理中です。承認後に自動でバッジが点灯します。",
+        ko: "결제가 처리 중입니다. 승인되면 배지가 자동으로 활성화됩니다.",
+        fr: "Paiement en attente — le badge s'activera dès validation.",
+        de: "Zahlung ausstehend — das Abzeichen wird nach Freigabe aktiviert.",
+        it: "Pagamento in sospeso — il badge si attiverà dopo l'approvazione.")
+    static let supportUnavailable = Loc8(
+        zh: "暂未获取到 App Store 内购商品，请稍后再试。",
+        zhTW: "暫未獲取到 App Store 內購商品，請稍後再試。",
+        en: "App Store tip options aren't available right now. Please try again later.",
+        ja: "現在 App Store の商品情報を取得できません。しばらくしてからお試しください。",
+        ko: "지금은 App Store 항목을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.",
+        fr: "Les options App Store ne sont pas disponibles pour le moment. Réessayez plus tard.",
+        de: "App-Store-Optionen sind derzeit nicht verfügbar. Bitte später erneut versuchen.",
+        it: "Le opzioni App Store non sono disponibili al momento. Riprova più tardi.")
+    static let supportFailedPrefix = Loc8(
+        zh: "暂时无法完成内购：", zhTW: "暫時無法完成內購：",
+        en: "Could not complete purchase: ",
+        ja: "購入を完了できませんでした：",
+        ko: "결제를 완료할 수 없습니다: ",
+        fr: "Impossible de finaliser l'achat : ",
+        de: "Kauf konnte nicht abgeschlossen werden: ",
+        it: "Impossibile completare l'acquisto: ")
+    static let supportRestoreFailedPrefix = Loc8(
+        zh: "恢复失败：", zhTW: "恢復失敗：",
+        en: "Restore failed: ",
+        ja: "復元に失敗しました：",
+        ko: "복원 실패: ",
+        fr: "Échec de la restauration : ",
+        de: "Wiederherstellung fehlgeschlagen: ",
+        it: "Ripristino non riuscito: ")
+    static let resultSupportLink = Loc8(
+        zh: "自愿赞助（随心）", zhTW: "自願贊助（隨心）", en: "Optional tip",
+        ja: "任意サポート", ko: "자발적 후원",
+        fr: "Soutien facultatif", de: "Freiwilliger Tipp", it: "Supporto opzionale")
+
+    // 1.3.0: Zero-AI-Edits trust badge & shareable compliance report
+    static let strictZeroAIEditsBadge = Loc8(
+        zh: "零 AI 修饰 · 合规原图", zhTW: "零 AI 修飾 · 合規原圖", en: "Zero AI Edits · Verified Original",
+        ja: "AI加工なし · 規定準拠の元画像", ko: "AI 보정 없음 · 규정 준수 원본",
+        fr: "Zéro retouche IA · Original conforme", de: "Ohne KI-Retusche · Originalkonform", it: "Zero ritocchi IA · Originale conforme")
+    static let strictZeroAIEditsNote = Loc8(
+        zh: "该规格严禁美颜、换底或 AI 修饰，已锁定为纯裁剪原图输出。",
+        zhTW: "該規格嚴禁美顏、換底或 AI 修飾，已鎖定為純裁切原圖輸出。",
+        en: "This spec prohibits retouching, background edits, or AI changes. Export is locked to pure crop only.",
+        ja: "この規格は美肌補正・背景変更・AI加工が禁止されているため、純粋なトリミングのみで出力します。",
+        ko: "이 규격은 보정·배경 변경·AI 편집이 금지되어 있어 순수 자르기 원본으로만 내보냅니다.",
+        fr: "Ce format interdit retouches, changement de fond ou IA. L'export est limité au recadrage pur.",
+        de: "Dieses Format verbietet Retusche, Hintergrundwechsel oder KI-Änderungen. Nur reiner Zuschnitt.",
+        it: "Questo formato vieta ritocchi, cambi sfondo o modifiche IA. Esportazione limitata al solo ritaglio.")
+    static let complianceReportShare = Loc8(
+        zh: "分享合规报告", zhTW: "分享合規報告", en: "Share compliance summary",
+        ja: "適合チェック結果を共有", ko: "규격 점검 요약 공유",
+        fr: "Partager le bilan de conformité", de: "Prüfbericht teilen", it: "Condividi riepilogo conformità")
+
+    // 1.3.0: Multi-spec batch export
+    static let batchExportTitle = Loc8(
+        zh: "多规格批量导出", zhTW: "多規格批次匯出", en: "Batch export",
+        ja: "複数規格を一括出力", ko: "다중 규격 일괄 내보내기",
+        fr: "Export par lot", de: "Stapel-Export", it: "Esportazione multipla")
+    static let batchExportSubtitle = Loc8(
+        zh: "一次勾选多个证件规格，用当前照片批量生成并导出。",
+        zhTW: "一次勾選多個證件規格，用目前照片批次產生並匯出。",
+        en: "Select multiple specs to generate and export from this photo at once.",
+        ja: "複数の規格を選択し、この写真からまとめて生成・書き出します。",
+        ko: "여러 규격을 선택해 현재 사진으로 한 번에 생성하고 내보냅니다.",
+        fr: "Sélectionnez plusieurs formats pour générer et exporter à partir de cette photo.",
+        de: "Mehrere Formate auswählen und direkt aus diesem Foto exportieren.",
+        it: "Seleziona più formati per generare ed esportare da questa foto in un colpo solo.")
+    static let batchExportAction = Loc8(
+        zh: "批量生成并导出", zhTW: "批次產生並匯出", en: "Export selected",
+        ja: "選択した規格を書き出す", ko: "선택 규격 내보내기",
+        fr: "Exporter la sélection", de: "Auswahl exportieren", it: "Esporta selezionati")
+    /// %d = count of exported specs.
+    static let batchExportDone = Loc8(
+        zh: "已导出 %d 个规格", zhTW: "已匯出 %d 個規格", en: "Exported %d specs",
+        ja: "%d 件の規格を書き出しました", ko: "%d개 규격 내보내기 완료",
+        fr: "%d formats exportés", de: "%d Formate exportiert", it: "%d formati esportati")
+    static let batchExportSelectPrompt = Loc8(
+        zh: "请至少选择一个规格", zhTW: "請至少選擇一個規格", en: "Select at least one spec",
+        ja: "1 つ以上の規格を選択してください", ko: "규격을 하나 이상 선택하세요",
+        fr: "Sélectionnez au moins un format", de: "Mindestens ein Format wählen", it: "Seleziona almeno un formato")
+
+    // 1.3.0: Exact KB target presets
+    static let kbTargetLabel = Loc8(
+        zh: "文件大小上限", zhTW: "檔案大小上限", en: "File size cap",
+        ja: "ファイル容量上限", ko: "파일 크기 상한",
+        fr: "Poids maximal", de: "Dateigrößen-Limit", it: "Limite peso file")
+    static let kbTargetAuto = Loc8(
+        zh: "自动", zhTW: "自動", en: "Auto",
+        ja: "自動", ko: "자동",
+        fr: "Auto", de: "Auto", it: "Auto")
+    /// %d = current estimated file size in KB.
+    static let kbTargetCurrent = Loc8(
+        zh: "当前约 %d KB", zhTW: "目前約 %d KB", en: "Now ~%d KB",
+        ja: "現在 約 %d KB", ko: "현재 약 %d KB",
+        fr: "Actuel ~%d Ko", de: "Aktuell ca. %d KB", it: "Attuale ~%d KB")
+
+    // 1.3.0: Enhanced print sheet options
+    static let printCutStyleLabel = Loc8(
+        zh: "裁切线样式", zhTW: "裁切線樣式", en: "Cut guides",
+        ja: "カット線", ko: "재단선 스타일",
+        fr: "Repères de coupe", de: "Schnittmarken", it: "Linee di taglio")
+    static let printCutSolid = Loc8(
+        zh: "实线", zhTW: "實線", en: "Solid",
+        ja: "実線", ko: "실선",
+        fr: "Plein", de: "Durchgehend", it: "Continua")
+    static let printCutDashed = Loc8(
+        zh: "虚线", zhTW: "虛線", en: "Dashed",
+        ja: "破線", ko: "점선",
+        fr: "Pointillé", de: "Gestrichelt", it: "Tratteggiata")
+    static let printCutNone = Loc8(
+        zh: "无", zhTW: "無", en: "None",
+        ja: "なし", ko: "없음",
+        fr: "Aucun", de: "Keine", it: "Nessuna")
+    static let printGapLabel = Loc8(
+        zh: "照片间距", zhTW: "照片間距", en: "Spacing",
+        ja: "余白間隔", ko: "사진 간격",
+        fr: "Espacement", de: "Abstand", it: "Spaziatura")
+    static let printMemoToggle = Loc8(
+        zh: "打印规格备注", zhTW: "列印規格備註", en: "Print spec memo",
+        ja: "規格メモを印字", ko: "규격 메모 인쇄",
+        fr: "Imprimer la note de format", de: "Format-Hinweis drucken", it: "Stampa nota formato")
+
+    // 1.3.0: Assist mode & live visual alerts
+    static let assistModeToggle = Loc8(
+        zh: "辅助拍摄模式", zhTW: "輔助拍攝模式", en: "Assist mode",
+        ja: "アシスト撮影", ko: "보조 촬영 모드",
+        fr: "Mode assisté", de: "Assistenzmodus", it: "Modalità assistita")
+    static let assistModeHint = Loc8(
+        zh: "高对比引导框 + 语音提示 + 大号状态图标，适合长辈或帮他人拍摄。",
+        zhTW: "高對比引導框 + 語音提示 + 大號狀態圖示，適合長輩或幫他人拍攝。",
+        en: "High-contrast guide, voice cues & larger status icons — ideal for helping others.",
+        ja: "高コントラスト枠・音声案内・大きめアイコンで、ご家族の撮影にも便利です。",
+        ko: "고대비 가이드·음성 안내·큰 상태 아이콘으로 부모님이나 타인 촬영에 편리합니다.",
+        fr: "Guide contrasté, guidage vocal et grandes icônes — idéal pour aider un proche.",
+        de: "Kontrastreicher Rahmen, Sprachhinweise & große Symbole — ideal beim Fotografieren anderer.",
+        it: "Guida ad alto contrasto, voce e icone grandi — ideale per fotografare altri.")
+    static let alertGlare = Loc8(
+        zh: "镜片有反光", zhTW: "鏡片有反光", en: "Lens glare",
+        ja: "レンズ反射あり", ko: "안경 빛 반사",
+        fr: "Reflet sur lunettes", de: "Brillenreflexion", it: "Riflesso sugli occhiali")
+    static let alertShadow = Loc8(
+        zh: "面部有阴影", zhTW: "臉部有陰影", en: "Uneven shadow",
+        ja: "顔の陰影に注意", ko: "얼굴 그림자 주의",
+        fr: "Ombre sur le visage", de: "Schatten im Gesicht", it: "Ombra sul viso")
+    static let alertTilt = Loc8(
+        zh: "头部请回正", zhTW: "頭部請回正", en: "Head tilted",
+        ja: "顔をまっすぐに", ko: "고개 기울어짐",
+        fr: "Tête inclinée", de: "Kopf geneigt", it: "Testa inclinata")
+    static let alertLighting = Loc8(
+        zh: "光线不足或过曝", zhTW: "光線不足或過曝", en: "Check lighting",
+        ja: "明るさを調整", ko: "조명 확인",
+        fr: "Vérifier l'éclairage", de: "Licht prüfen", it: "Controlla luce")
+
+    // 1.3.0: Spec verification date
+    /// %@ = verification date string (e.g. "2026-12").
+    static let specLastVerified = Loc8(
+        zh: "规格核验：%@", zhTW: "規格核驗：%@", en: "Verified %@",
+        ja: "規格確認：%@", ko: "규격 확인: %@",
+        fr: "Vérifié %@", de: "Geprüft %@", it: "Verificato %@")
 }
 
 /// Localized country / document-type / color names, composed for spec rows.
@@ -378,6 +671,9 @@ enum SpecText {
         case "IT": return Loc8(zh: "意大利", zhTW: "義大利", en: "Italy", ja: "イタリア", ko: "이탈리아", fr: "Italie", de: "Italien", it: "Italia")
         case "NZ": return Loc8(zh: "新西兰", zhTW: "紐西蘭", en: "New Zealand", ja: "ニュージーランド", ko: "뉴질랜드", fr: "Nouvelle-Zélande", de: "Neuseeland", it: "Nuova Zelanda")
         case "MY": return Loc8(zh: "马来西亚", zhTW: "馬來西亞", en: "Malaysia", ja: "マレーシア", ko: "말레이시아", fr: "Malaisie", de: "Malaysia", it: "Malesia")
+        case "ES": return Loc8(zh: "西班牙", zhTW: "西班牙", en: "Spain", ja: "スペイン", ko: "스페인", fr: "Espagne", de: "Spanien", it: "Spagna")
+        case "NL": return Loc8(zh: "荷兰", zhTW: "荷蘭", en: "Netherlands", ja: "オランダ", ko: "네덜란드", fr: "Pays-Bas", de: "Niederlande", it: "Paesi Bassi")
+        case "TH": return Loc8(zh: "泰国", zhTW: "泰國", en: "Thailand", ja: "タイ", ko: "태국", fr: "Thaïlande", de: "Thailand", it: "Thailandia")
         case "CUSTOM": return Loc8(zh: "自定义", zhTW: "自訂", en: "Custom", ja: "カスタム", ko: "사용자 지정", fr: "Personnalisé", de: "Benutzerdefiniert", it: "Personalizzato")
         default: return Loc8(zh: code, zhTW: code, en: code, ja: code, ko: code, fr: code, de: code, it: code)
         }
@@ -466,6 +762,30 @@ enum SpecText {
             return Loc8(zh: "马来西亚 护照 (35×50)", zhTW: "馬來西亞 護照 (35×50)", en: "Malaysia Passport (35×50)",
                         ja: "マレーシア パスポート (35×50)", ko: "말레이시아 여권 (35×50)",
                         fr: "Malaisie Passeport (35×50)", de: "Malaysia Reisepass (35×50)", it: "Malesia Passaporto (35×50)")
+        case "es-passport":
+            return Loc8(zh: "西班牙 护照 / 身份证 (26×32)", zhTW: "西班牙 護照 / 身分證 (26×32)", en: "Spain Passport / DNI (26×32)",
+                        ja: "スペイン パスポート・DNI (26×32)", ko: "스페인 여권 / DNI (26×32)",
+                        fr: "Espagne Passeport / DNI (26×32)", de: "Spanien Reisepass / DNI (26×32)", it: "Spagna Passaporto / DNI (26×32)")
+        case "nl-passport":
+            return Loc8(zh: "荷兰 护照 / 身份证 (35×45)", zhTW: "荷蘭 護照 / 身分證 (35×45)", en: "Netherlands Passport / ID (35×45)",
+                        ja: "オランダ パスポート・ID (35×45)", ko: "네덜란드 여권 / 신분증 (35×45)",
+                        fr: "Pays-Bas Passeport / ID (35×45)", de: "Niederlande Reisepass / Ausweis", it: "Paesi Bassi Passaporto / ID")
+        case "th-visa":
+            return Loc8(zh: "泰国 签证 (35×45)", zhTW: "泰國 簽證 (35×45)", en: "Thailand Visa (35×45)",
+                        ja: "タイ ビザ (35×45)", ko: "태국 비자 (35×45)",
+                        fr: "Thaïlande Visa (35×45)", de: "Thailand Visum (35×45)", it: "Thailandia Visto (35×45)")
+        case "kr-visa":
+            return Loc8(zh: "韩国 签证 (35×45)", zhTW: "韓國 簽證 (35×45)", en: "South Korea Visa (35×45)",
+                        ja: "韓国 ビザ (35×45)", ko: "대한민국 비자 (35×45)",
+                        fr: "Corée du Sud Visa (35×45)", de: "Südkorea Visum (35×45)", it: "Corea del Sud Visto (35×45)")
+        case "sg-visa":
+            return Loc8(zh: "新加坡 签证 (35×45)", zhTW: "新加坡 簽證 (35×45)", en: "Singapore Visa (35×45)",
+                        ja: "シンガポール ビザ (35×45)", ko: "싱가포르 비자 (35×45)",
+                        fr: "Singapour Visa (35×45)", de: "Singapur Visum (35×45)", it: "Singapore Visto (35×45)")
+        case "cn-cet":
+            return Loc8(zh: "中国 大学英语四六级报名照", zhTW: "中國 大學英語四六級報名照", en: "China CET-4 / CET-6 Exam",
+                        ja: "中国 大学英語四六級試験", ko: "중국 CET-4 / CET-6 시험",
+                        fr: "Chine Examen CET-4 / CET-6", de: "China Prüfung CET-4 / CET-6", it: "Cina Esame CET-4 / CET-6")
         default:
             return nil
         }

@@ -3,6 +3,7 @@ import FreeIDCore
 
 struct ContentView: View {
     @State private var model = CaptureViewModel()
+    @State private var supporterStore = SupporterStore.shared
     @State private var showingSpecPicker = false
     @State private var showingAbout = false
 
@@ -14,11 +15,17 @@ struct ContentView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { showingAbout = true } label: {
-                            BrandWordmark(size: 17, base: .white)
-                                .padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(.black.opacity(0.45), in: Capsule())
+                            HStack(spacing: 4) {
+                                BrandWordmark(size: 17, base: .white)
+                                if supporterStore.isSupporter {
+                                    Text("✨")
+                                        .font(.caption)
+                                }
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(.black.opacity(0.45), in: Capsule())
                         }
-                        .accessibilityLabel("doaipm")
+                        .accessibilityLabel(supporterStore.isSupporter ? "doaipm \(S.supportBadgeName.t)" : "doaipm")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {

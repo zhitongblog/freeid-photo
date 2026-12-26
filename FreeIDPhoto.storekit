@@ -1,0 +1,85 @@
+{
+  "identifier" : "F1D0E2A0",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "1001",
+      "localizations" : [
+        {
+          "description" : "Optional one-time tip to support FreeID Photo. No features are locked.",
+          "displayName" : "Buy a Coffee",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "一次性自愿赞赏支持 FreeID Photo，所有功能永久免费。",
+          "displayName" : "请喝杯咖啡",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.freeidphoto.tip.coffee",
+      "referenceName" : "Tip Coffee",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "1002",
+      "localizations" : [
+        {
+          "description" : "Optional one-time tip to support FreeID Photo. No features are locked.",
+          "displayName" : "Buy a Meal",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "一次性自愿赞赏支持 FreeID Photo，所有功能永久免费。",
+          "displayName" : "请吃顿便饭",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.freeidphoto.tip.meal",
+      "referenceName" : "Tip Meal",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "1003",
+      "localizations" : [
+        {
+          "description" : "Optional one-time tip to support FreeID Photo. No features are locked.",
+          "displayName" : "Rocket Supporter",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "一次性自愿赞赏支持 FreeID Photo，所有功能永久免费。",
+          "displayName" : "火箭支持者",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.freeidphoto.tip.feast",
+      "referenceName" : "Tip Feast",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "1234567890",
+    "_developerTeamID" : "TEAM000000",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

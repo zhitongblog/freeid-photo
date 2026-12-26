@@ -7,6 +7,12 @@ import UIKit
 #if canImport(AVFoundation)
 import AVFoundation
 #endif
+#if canImport(CoreImage)
+import CoreImage
+#endif
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// App-wide state for the capture flow: which spec is selected, the latest live
 /// compliance report from the camera, local history originals, and the captured/exported result.
@@ -66,6 +72,26 @@ final class CaptureViewModel {
     var countdownRemaining: Int?
     private var countdownTask: Task<Void, Never>?
 
+    /// Live coaching alerts derived from the latest compliance report.
+    enum VisualAlert: String, Identifiable, Equatable, Sendable {
+        case glare, shadow, tilt, lighting
+        var id: String { rawValue }
+    }
+
+    /// Accessibility/senior/kids mode: enlarges live coaching text with higher contrast.
+    var assistMode: Bool = false
+
+    /// Optional max file size override (KB) set by the result screen; nil uses `spec.fileSpec?.maxKB`.
+    var maxKBOverride: Int? = nil {
+        didSet {
+            guard maxKBOverride != oldValue, showResult, exportedData != nil else { return }
+            reexportCurrent()
+        }
+    }
+
+    /// Active visual warnings surfaced below the top bar during live framing.
+    var currentVisualAlerts: [VisualAlert] = []
+
     /// Most recently selected bundled spec IDs (persisted in UserDefaults, max 5).
     private(set) var recentSpecIDs: [String] = []
     private static let recentSpecsKey = "freeid.recentSpecIDs"
@@ -115,6 +141,11 @@ final class CaptureViewModel {
     #endif
     private var lastSpokenHint: CaptureHint?
     private var lastSpokenAt: Date = .distantPast
+    #if canImport(CoreGraphics)
+    private var sourceImage: CGImage?
+    #endif
+    private var lastLibraryData: Data?
+    private var lastMetrics: FaceMetrics?
     private var readySince: Date?
     private var reexportGeneration: Int = 0
 
@@ -204,6 +235,10 @@ final class CaptureViewModel {
 
     private func handleLiveReport(_ report: ComplianceReport) {
         liveReport = report
+        let alerts = Self.visualAlerts(from: report)
+        if currentVisualAlerts != alerts {
+            currentVisualAlerts = alerts
+        }
         let autoEnabled = usingBackCamera || shutterMode == .auto
         guard autoEnabled, !showResult, !isCapturing, !isImporting, countdownRemaining == nil else {
             readySince = nil
@@ -306,13 +341,67 @@ final class CaptureViewModel {
         reexportCurrent()
     }
 
+    private static func visualAlerts(from report: ComplianceReport) -> [VisualAlert] {
+        guard report.checks.first(where: { $0.id == "faceCount" })?.status == .pass else {
+            return []
+        }
+        var alerts: [VisualAlert] = []
+        if report.checks.contains(where: {
+            $0.id == "glasses" && $0.status != .pass && $0.detail.en.localizedCaseInsensitiveContains("glare")
+        }) {
+            alerts.append(.glare)
+        }
+        if report.checks.contains(where: {
+            ($0.id == "faceLighting" || $0.id == "background.uniformity") && $0.status != .pass
+        }) {
+            alerts.append(.shadow)
+        }
+        if report.checks.contains(where: { $0.id == "pose" && $0.status != .pass }) {
+            alerts.append(.tilt)
+        }
+        if report.checks.contains(where: { $0.id == "exposure" && $0.status != .pass }) {
+            alerts.append(.lighting)
+        }
+        return alerts
+    }
+
+    private func effectiveSpec(for spec: PhotoSpec) -> PhotoSpec {
+        guard let override = maxKBOverride, override > 0 else { return spec }
+        let existing = spec.fileSpec
+        let clampedMin = existing?.minKB.map { min($0, override) }
+        let overriddenFileSpec = FileSpec(
+            pixelWidth: existing?.pixelWidth,
+            pixelHeight: existing?.pixelHeight,
+            minKB: clampedMin,
+            maxKB: override,
+            format: existing?.format ?? "JPEG"
+        )
+        return PhotoSpec(
+            id: spec.id,
+            country: spec.country,
+            docType: spec.docType,
+            displayName: spec.displayName,
+            outputSize: spec.outputSize,
+            dpi: spec.dpi,
+            headHeight: spec.headHeight,
+            eyeLineFromBottom: spec.eyeLineFromBottom,
+            background: spec.background,
+            digitalEditPolicy: spec.digitalEditPolicy,
+            expression: spec.expression,
+            glasses: spec.glasses,
+            fileSpec: overriddenFileSpec,
+            officialSourceURL: spec.officialSourceURL,
+            lastVerified: spec.lastVerified
+        )
+    }
+
     /// Re-export the active shot (camera or library/history) with current `selectedSpec`,
-    /// `backgroundHex`, `brightnessBoost`, `skinSmoothing`, and `cropAdjustment`.
+    /// `backgroundHex`, `brightnessBoost`, `skinSmoothing`, `cropAdjustment`, and `maxKBOverride`.
     func reexportCurrent() {
         guard exportedData != nil else { return }
         reexportGeneration += 1
         let gen = reexportGeneration
-        let spec = selectedSpec
+        let spec = effectiveSpec(for: selectedSpec)
         let hex = canChooseBackground ? backgroundHex : nil
         let bri = canRetouchPortrait ? brightnessBoost : 0
         let smooth = canRetouchPortrait ? skinSmoothing : 0
@@ -379,6 +468,64 @@ final class CaptureViewModel {
         ExportPipeline().copiesPerSheet(spec: selectedSpec, paper: paper)
     }
 
+    /// Export the current captured or imported photo across multiple selected specs using
+    /// `ExportPipeline`. Strict specs never receive background replacement or retouching.
+    func exportBatch(specs: [PhotoSpec]) -> [(spec: PhotoSpec, data: Data)] {
+        guard !specs.isEmpty else { return [] }
+        #if canImport(CoreImage) && canImport(Vision)
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        let cg: CGImage?
+        if let existing = sourceImage {
+            cg = existing
+        } else if let data = lastLibraryData {
+            cg = ImageLoading.uprightCGImage(from: data, context: ciContext)
+        } else {
+            cg = nil
+        }
+        guard let sourceCG = cg else { return [] }
+        let metrics: FaceMetrics
+        if let saved = lastMetrics {
+            metrics = saved
+        } else if let detected = try? VisionComplianceEngine().metrics(from: sourceCG), detected.faceCount == 1 {
+            metrics = detected
+        } else {
+            return []
+        }
+        let pipeline = ExportPipeline()
+        var results: [(spec: PhotoSpec, data: Data)] = []
+        results.reserveCapacity(specs.count)
+        for rawSpec in specs {
+            let spec = effectiveSpec(for: rawSpec)
+            let isStrict = spec.digitalEditPolicy == .strict
+            let useBG = !isStrict && spec.docType == .general
+            let opts = ExportPipeline.Options(
+                replaceBackground: !isStrict,
+                backgroundHex: useBG ? backgroundHex : nil,
+                brightnessBoost: isStrict ? 0 : brightnessBoost,
+                skinSmoothing: isStrict ? 0 : skinSmoothing,
+                cropAdjustment: cropAdjustment
+            )
+            guard let exported = try? pipeline.export(image: sourceCG, spec: spec, metrics: metrics, options: opts),
+                  let data = try? pipeline.jpegData(exported, spec: spec) else {
+                continue
+            }
+            results.append((spec: rawSpec, data: data))
+        }
+        return results
+        #else
+        return []
+        #endif
+    }
+
+    private func cacheSource(jpegData: Data, metrics: FaceMetrics) {
+        lastLibraryData = jpegData
+        lastMetrics = metrics
+        #if canImport(CoreImage)
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        sourceImage = ImageLoading.uprightCGImage(from: jpegData, context: ciContext)
+        #endif
+    }
+
     /// Import a photo from the user's library (or from local History when `saveToHistory == false`).
     func importPhoto(_ fileData: Data, metricsOverride: FaceMetrics? = nil, saveToHistory: Bool = true) {
         guard !isImporting else { return }
@@ -388,7 +535,7 @@ final class CaptureViewModel {
         brightnessBoost = 0
         skinSmoothing = 0
         cropAdjustment = .identity
-        let spec = selectedSpec
+        let spec = effectiveSpec(for: selectedSpec)
         let hex = canChooseBackground ? backgroundHex : nil
         importer.load(fileData, spec: spec, backgroundHex: hex,
                       metricsOverride: metricsOverride) { [weak self] result in
@@ -401,6 +548,7 @@ final class CaptureViewModel {
                     self.exportedData = outcome.data
                     self.importReport = outcome.report
                     self.resultReport = outcome.report
+                    self.cacheSource(jpegData: outcome.sourceJPEG, metrics: outcome.metrics)
                     if saveToHistory {
                         self.recordHistory(jpegData: outcome.sourceJPEG, metrics: outcome.metrics, specID: spec.id)
                     }
@@ -573,6 +721,7 @@ final class CaptureViewModel {
                     self.importReport = nil
                     self.resultReport = outcome.report
                     self.exportedData = outcome.exportedData
+                    self.cacheSource(jpegData: outcome.sourceJPEG, metrics: outcome.metrics)
                     self.recordHistory(jpegData: outcome.sourceJPEG, metrics: outcome.metrics, specID: spec.id)
                     self.showResult = true
                 } else {

@@ -176,5 +176,105 @@ final class PrintSheetTests: XCTestCase {
         XCTAssertEqual(leveled.width, base.width)
         XCTAssertEqual(leveled.height, base.height)
     }
+
+    func testCutGuideStylesRenderDifferently() throws {
+        let spec = try oneInchSpec()
+        let photo = solidPhoto(spec)
+        let solid = try XCTUnwrap(pipeline.printSheet(
+            photo: photo, spec: spec, paper: .fourBySix, cutStyle: .solid))
+        let dashed = try XCTUnwrap(pipeline.printSheet(
+            photo: photo, spec: spec, paper: .fourBySix, cutStyle: .dashed))
+        let none = try XCTUnwrap(pipeline.printSheet(
+            photo: photo, spec: spec, paper: .fourBySix, cutStyle: .none))
+
+        func countGrayGuidePixels(_ img: CGImage) -> Int {
+            let w = img.width, h = img.height
+            let bpr = w * 4
+            var px = [UInt8](repeating: 0, count: bpr * h)
+            let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: bpr,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+            var count = 0
+            for y in 0..<h {
+                for x in 0..<w {
+                    let i = y * bpr + x * 4
+                    let r = Int(px[i]), g = Int(px[i + 1]), b = Int(px[i + 2])
+                    if r > 140 && r < 230 && abs(r - g) < 5 && abs(g - b) < 5 {
+                        count += 1
+                    }
+                }
+            }
+            return count
+        }
+
+        let solidCount = countGrayGuidePixels(solid.image)
+        let dashedCount = countGrayGuidePixels(dashed.image)
+        let noneCount = countGrayGuidePixels(none.image)
+
+        XCTAssertEqual(noneCount, 0, "none style must not draw any cut guide pixels")
+        XCTAssertGreaterThan(dashedCount, 0, "dashed style must draw cut guide pixels")
+        XCTAssertGreaterThan(solidCount, dashedCount, "solid style must draw more pixels than dashed")
+    }
+
+    func testGapMMClampsAndAffectsCopyCount() throws {
+        let spec = try oneInchSpec()
+        // Clamping negative gapMM to 0 yields the same count as 0.
+        XCTAssertEqual(
+            pipeline.copiesPerSheet(spec: spec, paper: .fourBySix, gapMM: -5),
+            pipeline.copiesPerSheet(spec: spec, paper: .fourBySix, gapMM: 0)
+        )
+        // Clamping excessive gapMM to 8 yields the same count as 8.
+        XCTAssertEqual(
+            pipeline.copiesPerSheet(spec: spec, paper: .fourBySix, gapMM: 50),
+            pipeline.copiesPerSheet(spec: spec, paper: .fourBySix, gapMM: 8)
+        )
+        // Large gap reduces how many photos fit on a 4×6 sheet compared to tight gap.
+        let tight = pipeline.copiesPerSheet(spec: spec, paper: .fourBySix, gapMM: 0)
+        let wide = pipeline.copiesPerSheet(spec: spec, paper: .fourBySix, gapMM: 8)
+        XCTAssertGreaterThanOrEqual(tight, wide)
+    }
+
+    func testMemoLabelDrawsOutsidePhotoGridAndInPDF() throws {
+        let spec = try oneInchSpec()
+        let photo = solidPhoto(spec)
+        let withoutMemo = try XCTUnwrap(pipeline.printSheet(
+            photo: photo, spec: spec, paper: .fourBySix, cutStyle: .none, memoText: nil))
+        let withMemo = try XCTUnwrap(pipeline.printSheet(
+            photo: photo, spec: spec, paper: .fourBySix, cutStyle: .none, memoText: "CN 1-inch • 25x35mm"))
+
+        func hasDarkTextInBottomMargin(_ img: CGImage) -> Bool {
+            let w = img.width, h = img.height
+            let bpr = w * 4
+            var px = [UInt8](repeating: 0, count: bpr * h)
+            let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: bpr,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+            // Bottom 50px band in top-down buffer coordinates.
+            for y in (h - 50)..<h {
+                for x in 0..<w {
+                    let i = y * bpr + x * 4
+                    let r = Int(px[i]), g = Int(px[i + 1]), b = Int(px[i + 2])
+                    // Subtle gray text (not pure white paper and not blue photo).
+                    if r < 200 && g < 200 && b < 200 && abs(r - b) < 15 {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        XCTAssertFalse(hasDarkTextInBottomMargin(withoutMemo.image))
+        XCTAssertTrue(hasDarkTextInBottomMargin(withMemo.image))
+
+        let pdfWithMemo = try XCTUnwrap(pipeline.printSheetPDF(
+            photo: photo, spec: spec, paper: .lSize,
+            gapMM: 2.0, cutStyle: .dashed, memoText: "CN 1-inch • 25x35mm"))
+        XCTAssertEqual(String(decoding: pdfWithMemo.prefix(5), as: UTF8.self), "%PDF-")
+        let provider = try XCTUnwrap(CGDataProvider(data: pdfWithMemo as CFData))
+        let doc = try XCTUnwrap(CGPDFDocument(provider))
+        XCTAssertEqual(doc.numberOfPages, 1)
+    }
 }
 #endif
