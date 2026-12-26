@@ -105,19 +105,38 @@ for (const [ascLoc, playLoc] of Object.entries(ASC_TO_PLAY_LOCALE)) {
   console.log(`• Listing updated: ${playLoc}`);
 }
 
-// 3. Assign track release
-await playApi('PUT', `/edits/${editId}/tracks/${TRACK}`, {
-  track: TRACK,
-  releases: [{
-    name: '1.3.0',
-    versionCodes: [String(bundle.versionCode)],
-    status: 'completed',
-    releaseNotes: Object.entries(ASC_TO_PLAY_LOCALE).map(([ascLoc, playLoc]) => ({
-      language: playLoc,
-      text: (M.versionLocalizations[ascLoc]?.whatsNew || '').slice(0, 500),
-    })),
-  }],
-});
+// 3. Assign tracks (internal + alpha closed testing with the shared tester Google Group)
+const TESTER_GROUPS = (process.env.PLAY_TESTER_GROUPS || 'solomd-android-testers@googlegroups.com')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const TRACKS = Array.from(new Set([TRACK, 'alpha']));
+const releaseNotes = Object.entries(ASC_TO_PLAY_LOCALE).map(([ascLoc, playLoc]) => ({
+  language: playLoc,
+  text: (M.versionLocalizations[ascLoc]?.whatsNew || '').slice(0, 500),
+}));
+
+const RELEASE_STATUS = process.env.PLAY_RELEASE_STATUS || 'draft';
+
+for (const track of TRACKS) {
+  await playApi('PUT', `/edits/${editId}/tracks/${track}`, {
+    track,
+    releases: [{
+      name: '1.3.0',
+      versionCodes: [String(bundle.versionCode)],
+      status: RELEASE_STATUS,
+      releaseNotes,
+    }],
+  });
+  console.log(`• Assigned release to track=${track} (status=${RELEASE_STATUS})`);
+}
+
+if (TESTER_GROUPS.length) {
+  await playApi('PUT', `/edits/${editId}/testers/alpha`, {
+    googleGroups: TESTER_GROUPS,
+  });
+  console.log(`• Attached tester group(s) to alpha: ${TESTER_GROUPS.join(', ')}`);
+}
 
 await playApi('POST', `/edits/${editId}:commit`, {});
-console.log(`✅ Committed release to Google Play track=${TRACK} (versionCode=${bundle.versionCode})`);
+console.log(`✅ Committed release to Google Play tracks=${TRACKS.join(',')} (versionCode=${bundle.versionCode})`);

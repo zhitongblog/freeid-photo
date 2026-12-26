@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Creates/updates the 3 optional voluntary Supporter Badge IAPs on Google Play
-// for com.freeidphoto.app (once the app record exists in Play Console).
+// Creates/updates & activates the 3 optional voluntary Supporter Badge one-time products
+// on Google Play for com.freeidphoto.app using the new monetization.onetimeproducts API.
 //
 //   node scripts/play/setup-iap.mjs
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
-const PACKAGE_NAME = 'com.freeidphoto.app';
+const PKG = 'com.freeidphoto.app';
 const SA_CANDIDATES = [
   process.env.GOOGLE_PLAY_SA_PATH,
   `${process.env.HOME}/.config/google-play/play-publisher.json`,
@@ -41,54 +41,90 @@ async function getAccessToken() {
 }
 
 const token = await getAccessToken();
+const base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}`;
+
+async function play(method, path, body) {
+  const r = await fetch(base + path, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  let parsed = null;
+  try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { raw: text.slice(0, 300) }; }
+  return { status: r.status, body: parsed };
+}
 
 const PRODUCTS = [
   {
-    sku: 'com.freeidphoto.tip.coffee',
-    priceMicros: '990000',
-    listings: {
-      'en-US': { title: 'Buy a Coffee (Tip)', description: 'Optional tip. App is free; unlocks Supporter badge only.' },
-      'zh-CN': { title: '请喝杯咖啡（自愿赞助）', description: '免费应用，自愿赞助不解锁功能，仅点亮支持者徽章。' },
-      'zh-TW': { title: '請喝杯咖啡（自願贊助）', description: '免費應用，自願贊助不影響功能，僅點亮支持者徽章。' },
-    },
+    productId: 'com.freeidphoto.tip.coffee',
+    usd: 0.99,
+    listings: [
+      { languageCode: 'en-US', title: 'Buy a Coffee (Optional Tip)', description: 'Free app. In-app tips are optional, not required, and unlock only the Supporter badge.' },
+      { languageCode: 'zh-CN', title: '请喝杯咖啡（自愿赞助）', description: '免费应用，内购属于自愿赞助，不是必须的，不影响任何功能，仅点亮支持者徽章。' },
+      { languageCode: 'zh-TW', title: '請喝杯咖啡（自願贊助）', description: '免費應用，內購屬於自願贊助，不是必須的，不影響任何功能，僅點亮支持者徽章。' },
+    ],
   },
   {
-    sku: 'com.freeidphoto.tip.meal',
-    priceMicros: '2990000',
-    listings: {
-      'en-US': { title: 'Buy a Lunch (Tip)', description: 'Optional tip. App is free; unlocks Supporter badge only.' },
-      'zh-CN': { title: '请吃工作餐（自愿赞助）', description: '免费应用，自愿赞助不解锁功能，仅点亮支持者徽章。' },
-      'zh-TW': { title: '請吃工作餐（自願贊助）', description: '免費應用，自願贊助不影響功能，僅點亮支持者徽章。' },
-    },
+    productId: 'com.freeidphoto.tip.meal',
+    usd: 2.99,
+    listings: [
+      { languageCode: 'en-US', title: 'Buy a Lunch (Optional Tip)', description: 'Free app. In-app tips are optional, not required, and unlock only the Supporter badge.' },
+      { languageCode: 'zh-CN', title: '请吃工作餐（自愿赞助）', description: '免费应用，内购属于自愿赞助，不是必须的，不影响任何功能，仅点亮支持者徽章。' },
+      { languageCode: 'zh-TW', title: '請吃工作餐（自願贊助）', description: '免費應用，內購屬於自願贊助，不是必須的，不影響任何功能，僅點亮支持者徽章。' },
+    ],
   },
   {
-    sku: 'com.freeidphoto.tip.feast',
-    priceMicros: '9990000',
-    listings: {
-      'en-US': { title: 'Generous Support (Tip)', description: 'Optional tip. App is free; unlocks Supporter badge only.' },
-      'zh-CN': { title: '强力支持（自愿赞助）', description: '免费应用，自愿赞助不解锁功能，仅点亮支持者徽章。' },
-      'zh-TW': { title: '強力支持（自願贊助）', description: '免費應用，自願贊助不影響功能，僅點亮支持者徽章。' },
-    },
+    productId: 'com.freeidphoto.tip.feast',
+    usd: 9.99,
+    listings: [
+      { languageCode: 'en-US', title: 'Generous Support (Optional Tip)', description: 'Free app. In-app tips are optional, not required, and unlock only the Supporter badge.' },
+      { languageCode: 'zh-CN', title: '强力支持（自愿赞助）', description: '免费应用，内购属于自愿赞助，不是必须的，不影响任何功能，仅点亮支持者徽章。' },
+      { languageCode: 'zh-TW', title: '強力支持（自願贊助）', description: '免費應用，內購屬於自願贊助，不是必須的，不影響任何功能，僅點亮支持者徽章。' },
+    ],
   },
 ];
 
 for (const p of PRODUCTS) {
-  const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}/inappproducts/${p.sku}?autoConvertMissingPrices=true`;
-  const res = await fetch(url, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      packageName: PACKAGE_NAME,
-      sku: p.sku,
-      status: 'active',
-      purchaseType: 'managedUser',
-      defaultPrice: { priceMicros: p.priceMicros, currency: 'USD' },
-      defaultLanguage: 'en-US',
-      listings: p.listings,
-    }),
+  const conv = await play('POST', '/pricing:convertRegionPrices', {
+    price: {
+      currencyCode: 'USD',
+      units: String(Math.floor(p.usd)),
+      nanos: Math.round((p.usd % 1) * 1e9),
+    },
   });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`Play IAP ${p.sku} -> ${res.status}: ${text}`);
-  console.log(`• Synced Play IAP ${p.sku}`);
+  if (conv.status >= 300) {
+    throw new Error(`convertRegionPrices failed for ${p.productId}: ${JSON.stringify(conv.body)}`);
+  }
+  const regions = Object.values(conv.body.convertedRegionPrices).map((r) => ({
+    regionCode: r.regionCode,
+    price: r.price,
+    availability: 'AVAILABLE',
+  }));
+  const ver = conv.body.regionVersion?.version || '2022/02';
+  const body = {
+    packageName: PKG,
+    productId: p.productId,
+    listings: p.listings,
+    purchaseOptions: [{
+      purchaseOptionId: 'tip',
+      buyOption: { legacyCompatible: true, multiQuantityEnabled: false },
+      regionalPricingAndAvailabilityConfigs: regions,
+    }],
+  };
+  const r = await play(
+    'PATCH',
+    `/onetimeproducts/${p.productId}?allowMissing=true&updateMask=listings,purchaseOptions&regionsVersion.version=${encodeURIComponent(ver)}`,
+    body,
+  );
+  console.log(p.productId, 'patch', r.status, r.status >= 300 ? JSON.stringify(r.body).slice(0, 400) : `ok regions=${regions.length}`);
+  if (r.status < 300) {
+    const a = await play('POST', `/oneTimeProducts/${p.productId}/purchaseOptions:batchUpdateStates`, {
+      requests: [{ activatePurchaseOptionRequest: { packageName: PKG, productId: p.productId, purchaseOptionId: 'tip' } }],
+    });
+    console.log('  activate', a.status, a.status >= 300 ? JSON.stringify(a.body).slice(0, 300) : 'ok');
+  }
 }
-console.log('✅ All 3 Google Play voluntary tip IAPs configured.');
+
+const list = await play('GET', '/oneTimeProducts');
+console.log('Final Google Play IAPs:', (list.body?.oneTimeProducts || []).map((x) => `${x.productId}|${(x.purchaseOptions || []).map((o) => o.state).join(',')}`));
