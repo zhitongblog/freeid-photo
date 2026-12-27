@@ -128,6 +128,22 @@ class ComplianceSummaryTest {
         val zh = ComplianceSummary.buildText(spec, report, 102400, "zh-Hans")
         assertTrue(zh.contains("零 AI 修饰"))
         assertTrue(zh.contains("约 100 KB"))
+
+        val markers = listOf(
+            "zh-Hant" to "合規自檢報告",
+            "ja" to "規格チェックレポート",
+            "ko" to "규격 점검 요약",
+            "fr-FR" to "Bilan de conformité",
+            "de-DE" to "Prüfbericht",
+            "it" to "Riepilogo conformità",
+            "es-MX" to "Resumen de cumplimiento",
+            "nl-NL" to "Conformiteitsoverzicht",
+            "pt-BR" to "Resumo de conformidade",
+        )
+        for ((lang, marker) in markers) {
+            val out = ComplianceSummary.buildText(spec, null, 64 * 1024, lang)
+            assertTrue("Expected $lang to contain $marker", out.contains(marker))
+        }
     }
 }
 

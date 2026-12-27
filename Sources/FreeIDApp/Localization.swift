@@ -1,9 +1,9 @@
 import Foundation
 import FreeIDCore
 
-/// The 8 languages the app (and doaipm.com) ship in. Resolved from device preferences.
+/// The 11 languages matching our App Store & Google Play localizations.
 enum BrandLang {
-    case zh, zhTW, en, ja, ko, fr, de, it
+    case zh, zhTW, en, ja, ko, fr, de, it, es, nl, pt
     static var current: BrandLang {
         for id in Locale.preferredLanguages {
             let l = id.lowercased()
@@ -15,19 +15,35 @@ enum BrandLang {
             if l.hasPrefix("fr") { return .fr }
             if l.hasPrefix("de") { return .de }
             if l.hasPrefix("it") { return .it }
+            if l.hasPrefix("es") { return .es }
+            if l.hasPrefix("nl") { return .nl }
+            if l.hasPrefix("pt") { return .pt }
             if l.hasPrefix("en") { return .en }
         }
         return .en
     }
 }
 
-/// One string in all 8 languages; `.t` returns the device-language variant.
+/// Localized string across all 11 supported languages (`es`, `nl`, `pt` optional with English fallback).
 struct Loc8 {
     let zh, zhTW, en, ja, ko, fr, de, it: String
+    let es, nl, pt: String?
+
+    init(
+        zh: String, zhTW: String, en: String, ja: String,
+        ko: String, fr: String, de: String, it: String,
+        es: String? = nil, nl: String? = nil, pt: String? = nil
+    ) {
+        self.zh = zh; self.zhTW = zhTW; self.en = en; self.ja = ja
+        self.ko = ko; self.fr = fr; self.de = de; self.it = it
+        self.es = es; self.nl = nl; self.pt = pt
+    }
+
     var t: String {
         switch BrandLang.current {
         case .zh: return zh; case .zhTW: return zhTW; case .en: return en; case .ja: return ja
         case .ko: return ko; case .fr: return fr; case .de: return de; case .it: return it
+        case .es: return es ?? en; case .nl: return nl ?? en; case .pt: return pt ?? en
         }
     }
 }

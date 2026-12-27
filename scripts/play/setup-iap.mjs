@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Creates/updates & activates the 3 optional voluntary Supporter Badge one-time products
-// on Google Play for com.freeidphoto.app using the new monetization.onetimeproducts API.
+// on Google Play for com.freeidphoto.app across all 12 store locales.
 //
 //   node scripts/play/setup-iap.mjs
 
@@ -55,33 +55,82 @@ async function play(method, path, body) {
   return { status: r.status, body: parsed };
 }
 
+function makeListings(titles) {
+  const descs = {
+    'en-US':  'Free app. In-app tips are optional, not required, and unlock only the Supporter badge.',
+    'zh-CN':  '免费应用，内购属于自愿赞助，不是必须的，不影响任何功能，仅点亮支持者徽章。',
+    'zh-TW':  '免費應用，內購屬於自願贊助，不是必須的，不影響任何功能，僅點亮支持者徽章。',
+    'ja-JP':  '無料アプリです。アプリ内課金は任意のサポートで必須ではなく、機能制限はありません。',
+    'ko-KR':  '무료 앱입니다. 인앱 결제는 필수 사항이 아닌 자발적 후원이며 기능에 영향이 없습니다.',
+    'fr-FR':  'App gratuite. Don optionnel et non obligatoire, sans impact sur les fonctions.',
+    'de-DE':  'Gratis-App. Optionales Trinkgeld, nicht erforderlich, keine gesperrten Funktionen.',
+    'it-IT':  'App gratuita. Supporto opzionale e non obbligatorio, nessun impatto sulle funzioni.',
+    'es-419': 'App gratuita. Propina opcional y no obligatoria, sin impacto en ninguna función.',
+    'es-ES':  'App gratuita. Apoyo opcional y no obligatorio, sin impacto en ninguna función.',
+    'nl-NL':  'Gratis app. Optionele fooi, niet verplicht, geen invloed op functies.',
+    'pt-BR':  'App gratuito. Gorjeta opcional e não obrigatória, sem impacto nos recursos.',
+  };
+  return Object.entries(titles).map(([languageCode, title]) => ({
+    languageCode,
+    title,
+    description: descs[languageCode],
+  }));
+}
+
 const PRODUCTS = [
   {
     productId: 'com.freeidphoto.tip.coffee',
     usd: 0.99,
-    listings: [
-      { languageCode: 'en-US', title: 'Buy a Coffee (Optional Tip)', description: 'Free app. In-app tips are optional, not required, and unlock only the Supporter badge.' },
-      { languageCode: 'zh-CN', title: '请喝杯咖啡（自愿赞助）', description: '免费应用，内购属于自愿赞助，不是必须的，不影响任何功能，仅点亮支持者徽章。' },
-      { languageCode: 'zh-TW', title: '請喝杯咖啡（自願贊助）', description: '免費應用，內購屬於自願贊助，不是必須的，不影響任何功能，僅點亮支持者徽章。' },
-    ],
+    listings: makeListings({
+      'en-US':  'Buy a Coffee (Optional Tip)',
+      'zh-CN':  '请喝杯咖啡（自愿赞助）',
+      'zh-TW':  '請喝杯咖啡（自願贊助）',
+      'ja-JP':  'コーヒーを1杯（任意サポート）',
+      'ko-KR':  '커피 한 잔 (자발적 후원)',
+      'fr-FR':  'Offrir un café (Optionnel)',
+      'de-DE':  'Kaffee spendieren (Optional)',
+      'it-IT':  'Offri un caffè (Opzionale)',
+      'es-419': 'Invitar un café (Opcional)',
+      'es-ES':  'Invitar a un café (Opcional)',
+      'nl-NL':  'Koffie trakteren (Optioneel)',
+      'pt-BR':  'Pagar um café (Opcional)',
+    }),
   },
   {
     productId: 'com.freeidphoto.tip.meal',
     usd: 2.99,
-    listings: [
-      { languageCode: 'en-US', title: 'Buy a Lunch (Optional Tip)', description: 'Free app. In-app tips are optional, not required, and unlock only the Supporter badge.' },
-      { languageCode: 'zh-CN', title: '请吃工作餐（自愿赞助）', description: '免费应用，内购属于自愿赞助，不是必须的，不影响任何功能，仅点亮支持者徽章。' },
-      { languageCode: 'zh-TW', title: '請吃工作餐（自願贊助）', description: '免費應用，內購屬於自願贊助，不是必須的，不影響任何功能，僅點亮支持者徽章。' },
-    ],
+    listings: makeListings({
+      'en-US':  'Buy a Lunch (Optional Tip)',
+      'zh-CN':  '请吃工作餐（自愿赞助）',
+      'zh-TW':  '請吃工作餐（自願贊助）',
+      'ja-JP':  'ランチを1食（任意サポート）',
+      'ko-KR':  '점심 한 끼 (자발적 후원)',
+      'fr-FR':  'Offrir un déjeuner (Optionnel)',
+      'de-DE':  'Mittagessen spendieren',
+      'it-IT':  'Offri un pranzo (Opzionale)',
+      'es-419': 'Invitar una comida (Opcional)',
+      'es-ES':  'Invitar a comer (Opcional)',
+      'nl-NL':  'Lunch trakteren (Optioneel)',
+      'pt-BR':  'Pagar um almoço (Opcional)',
+    }),
   },
   {
     productId: 'com.freeidphoto.tip.feast',
     usd: 9.99,
-    listings: [
-      { languageCode: 'en-US', title: 'Generous Support (Optional Tip)', description: 'Free app. In-app tips are optional, not required, and unlock only the Supporter badge.' },
-      { languageCode: 'zh-CN', title: '强力支持（自愿赞助）', description: '免费应用，内购属于自愿赞助，不是必须的，不影响任何功能，仅点亮支持者徽章。' },
-      { languageCode: 'zh-TW', title: '強力支持（自願贊助）', description: '免費應用，內購屬於自願贊助，不是必須的，不影響任何功能，僅點亮支持者徽章。' },
-    ],
+    listings: makeListings({
+      'en-US':  'Generous Support (Optional Tip)',
+      'zh-CN':  '强力支持（自愿赞助）',
+      'zh-TW':  '強力支持（自願贊助）',
+      'ja-JP':  'しっかり応援（任意サポート）',
+      'ko-KR':  '든든한 후원 (자발적)',
+      'fr-FR':  'Soutien généreux (Optionnel)',
+      'de-DE':  'Großzügige Unterstützung',
+      'it-IT':  'Supporto generoso (Opzionale)',
+      'es-419': 'Apoyo generoso (Opcional)',
+      'es-ES':  'Apoyo generoso (Opcional)',
+      'nl-NL':  'Royale steun (Optioneel)',
+      'pt-BR':  'Apoio generoso (Opcional)',
+    }),
   },
 ];
 
@@ -117,7 +166,7 @@ for (const p of PRODUCTS) {
     `/onetimeproducts/${p.productId}?allowMissing=true&updateMask=listings,purchaseOptions&regionsVersion.version=${encodeURIComponent(ver)}`,
     body,
   );
-  console.log(p.productId, 'patch', r.status, r.status >= 300 ? JSON.stringify(r.body).slice(0, 400) : `ok regions=${regions.length}`);
+  console.log(p.productId, 'patch', r.status, r.status >= 300 ? JSON.stringify(r.body).slice(0, 400) : `ok locales=${p.listings.length} regions=${regions.length}`);
   if (r.status < 300) {
     const a = await play('POST', `/oneTimeProducts/${p.productId}/purchaseOptions:batchUpdateStates`, {
       requests: [{ activatePurchaseOptionRequest: { packageName: PKG, productId: p.productId, purchaseOptionId: 'tip' } }],
@@ -127,4 +176,4 @@ for (const p of PRODUCTS) {
 }
 
 const list = await play('GET', '/oneTimeProducts');
-console.log('Final Google Play IAPs:', (list.body?.oneTimeProducts || []).map((x) => `${x.productId}|${(x.purchaseOptions || []).map((o) => o.state).join(',')}`));
+console.log('Final Google Play IAPs:', (list.body?.oneTimeProducts || []).map((x) => `${x.productId}|locales=${(x.listings||[]).length}|${(x.purchaseOptions || []).map((o) => o.state).join(',')}`));

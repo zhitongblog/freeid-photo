@@ -3,7 +3,7 @@ package com.freeidphoto.app
 import java.util.Locale
 
 enum class BrandLang {
-    ZH, ZH_TW, EN, JA, KO, FR, DE, IT;
+    ZH, ZH_TW, EN, JA, KO, FR, DE, IT, ES, NL, PT;
 
     companion object {
         val current: BrandLang
@@ -19,6 +19,9 @@ enum class BrandLang {
                     lang == "fr" -> FR
                     lang == "de" -> DE
                     lang == "it" -> IT
+                    lang == "es" -> ES
+                    lang == "nl" -> NL
+                    lang == "pt" -> PT
                     else -> EN
                 }
             }
@@ -34,6 +37,9 @@ data class Loc8(
     val fr: String,
     val de: String,
     val it: String,
+    val es: String? = null,
+    val nl: String? = null,
+    val pt: String? = null,
 ) {
     val t: String
         get() = when (BrandLang.current) {
@@ -45,6 +51,9 @@ data class Loc8(
             BrandLang.FR -> fr
             BrandLang.DE -> de
             BrandLang.IT -> it
+            BrandLang.ES -> es ?: en
+            BrandLang.NL -> nl ?: en
+            BrandLang.PT -> pt ?: en
         }
 }
 
