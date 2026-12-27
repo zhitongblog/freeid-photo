@@ -7,6 +7,7 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
@@ -37,7 +38,11 @@ class SupporterStore(context: Context) : PurchasesUpdatedListener {
 
     private var billingClient: BillingClient = BillingClient.newBuilder(appContext)
         .setListener(this)
-        .enablePendingPurchases()
+        .enablePendingPurchases(
+            PendingPurchasesParams.newBuilder()
+                .enableOneTimeProducts()
+                .build(),
+        )
         .build()
 
     init {
@@ -128,9 +133,9 @@ class SupporterStore(context: Context) : PurchasesUpdatedListener {
                 .build()
         }
         val params = QueryProductDetailsParams.newBuilder().setProductList(list).build()
-        billingClient.queryProductDetailsAsync(params) { result, detailsList ->
+        billingClient.queryProductDetailsAsync(params) { result, queryResult ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                _products.value = detailsList.associateBy { it.productId }
+                _products.value = queryResult.productDetailsList.associateBy { it.productId }
             }
         }
     }

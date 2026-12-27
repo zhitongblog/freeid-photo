@@ -25,13 +25,13 @@ val syncSpecs by tasks.registering(Copy::class) {
 
 android {
     namespace = "com.freeidphoto.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.freeidphoto.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 22
+        targetSdk = 36
+        versionCode = 23
         versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -125,8 +125,8 @@ dependencies {
     // On-device ML Kit Face Detection & Subject Segmentation
     implementation("com.google.mlkit:face-detection:16.1.7")
 
-    // Google Play Billing (for optional voluntary Supporter Badge tips)
-    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    // Google Play Billing 8.x (required by Google Play in 2026)
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 
     // Exif orientation handling
     implementation("androidx.exifinterface:exifinterface:1.4.0")
